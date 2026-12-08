@@ -1,30 +1,60 @@
 import { registerEntity } from '@/core/Registry';
+import { TEX } from '@/core/textures';
 import { ArmyEnemy } from '@/entities/ArmyEnemy';
 import { Boss } from '@/entities/Boss';
 import { Coin } from '@/entities/Coin';
 import { Goal } from '@/entities/Goal';
 import { MovingPlatform } from '@/entities/MovingPlatform';
-import { Npc } from '@/entities/Npc';
 
 /**
- * Entity factory registrations used by level JSON.
- *
- * - `coin` / `power.flash`: Power Flash lightning pickup (+1 Power Energy)
- * - `enemy.army` / `enemy.walker`: Nimbus Dominion soldier minion
- * - `boss`: Stage Commander Boss (Stormguard, Thunderlord, Stormlord, Thunder God)
- * - `goal`: Sky-Seal Shrine
+ * v2 Entity factory registrations:
+ * Legacy starter `enemy.walker` and `npc.keeper` have been purged.
  */
 
 registerEntity('coin', (scene, spec) => new Coin(scene, spec.x, spec.y));
 registerEntity('power.flash', (scene, spec) => new Coin(scene, spec.x, spec.y));
 
-registerEntity('enemy.walker', (scene, spec) => new ArmyEnemy(scene, spec.x, spec.y));
 registerEntity(
-  'enemy.army',
+  'enemy.sentry',
   (scene, spec) =>
     new ArmyEnemy(scene, spec.x, spec.y, {
-      hp: typeof spec.hp === 'number' ? spec.hp : undefined,
-      speed: typeof spec.speed === 'number' ? spec.speed : undefined,
+      texture: TEX.sentry,
+      hp: 32,
+      speed: 68,
+      points: 110,
+    }),
+);
+
+registerEntity(
+  'enemy.conduit',
+  (scene, spec) =>
+    new ArmyEnemy(scene, spec.x, spec.y, {
+      texture: TEX.conduit,
+      hp: 38,
+      speed: 78,
+      points: 130,
+    }),
+);
+
+registerEntity(
+  'enemy.ravager',
+  (scene, spec) =>
+    new ArmyEnemy(scene, spec.x, spec.y, {
+      texture: TEX.ravager,
+      hp: 44,
+      speed: 86,
+      points: 150,
+    }),
+);
+
+registerEntity(
+  'enemy.seraph',
+  (scene, spec) =>
+    new ArmyEnemy(scene, spec.x, spec.y, {
+      texture: TEX.seraph,
+      hp: 50,
+      speed: 92,
+      points: 180,
     }),
 );
 
@@ -41,13 +71,5 @@ registerEntity('platform.moving', (scene, spec) => {
     dx: Number(spec.dx ?? 0),
     dy: Number(spec.dy ?? 0),
     speed: Number(spec.speed ?? 80),
-  });
-});
-
-registerEntity('npc.keeper', (scene, spec) => {
-  return new Npc(scene, spec.x, spec.y, {
-    name: String(spec.name ?? 'Lore Keeper'),
-    lines: Array.isArray(spec.lines) ? spec.lines.map(String) : [],
-    texture: typeof spec.texture === 'string' ? spec.texture : undefined,
   });
 });

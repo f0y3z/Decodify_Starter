@@ -1,9 +1,8 @@
+import { TEX } from '@/core/textures';
 import type { Theme, ThemeName } from '@/types';
 
 /**
- * Visual themes. A level picks one with `"theme": "bastion"`.
- *
- * Colours are plain numbers so you can pass them straight to Phaser.
+ * Visual biome themes for the 4 Sky-Seal worlds + legacy aliases.
  */
 export const THEMES: Record<ThemeName, Theme> = {
   meadow: {
@@ -12,6 +11,8 @@ export const THEMES: Record<ThemeName, Theme> = {
     hillNear: 0x6fb56a,
     cloud: 0xf6fbff,
     accent: 0x3f8f4a,
+    tileTopKey: TEX.tileGrass,
+    tileFillKey: TEX.tileDirt,
   },
   cave: {
     sky: 0x191a2b,
@@ -19,6 +20,8 @@ export const THEMES: Record<ThemeName, Theme> = {
     hillNear: 0x3a3d5c,
     cloud: 0x4b4e73,
     accent: 0x8f7bd8,
+    tileTopKey: TEX.tileTempestTop,
+    tileFillKey: TEX.tileTempestFill,
   },
   dusk: {
     sky: 0x3b2b57,
@@ -26,34 +29,44 @@ export const THEMES: Record<ThemeName, Theme> = {
     hillNear: 0x7c4f7e,
     cloud: 0xf0b8a8,
     accent: 0xe38f5c,
+    tileTopKey: TEX.tileDesertTop,
+    tileFillKey: TEX.tileDesertFill,
   },
   gate: {
-    sky: 0x2a547e,
-    hillFar: 0x416d96,
-    hillNear: 0x294866,
-    cloud: 0xdbeeff,
-    accent: 0x48cae4,
+    sky: 0x3a5a78,
+    hillFar: 0x547896,
+    hillNear: 0x354f68,
+    cloud: 0xdbeafe,
+    accent: 0x38bdf8,
+    tileTopKey: TEX.tileGateTop,
+    tileFillKey: TEX.tileGateFill,
   },
-  bastion: {
-    sky: 0x2c2448,
-    hillFar: 0x433568,
-    hillNear: 0x2a2042,
-    cloud: 0xb8a8e6,
-    accent: 0xf4a261,
+  desert: {
+    sky: 0x92400e,
+    hillFar: 0xb45309,
+    hillNear: 0x78350f,
+    cloud: 0xfde68a,
+    accent: 0xf59e0b,
+    tileTopKey: TEX.tileDesertTop,
+    tileFillKey: TEX.tileDesertFill,
   },
-  citadel: {
-    sky: 0x182b3a,
-    hillFar: 0x25445b,
-    hillNear: 0x172b3d,
-    cloud: 0x8fb8d6,
-    accent: 0xffb703,
+  tempest: {
+    sky: 0x17142b,
+    hillFar: 0x2e2356,
+    hillNear: 0x1e183b,
+    cloud: 0x6d589c,
+    accent: 0xc084fc,
+    tileTopKey: TEX.tileTempestTop,
+    tileFillKey: TEX.tileTempestFill,
   },
-  throne: {
-    sky: 0x140f24,
-    hillFar: 0x2a1b4a,
-    hillNear: 0x1d1136,
-    cloud: 0x9d7ce8,
-    accent: 0x00f5d4,
+  sanctum: {
+    sky: 0x1e293b,
+    hillFar: 0x475569,
+    hillNear: 0x334155,
+    cloud: 0xfef9c3,
+    accent: 0xfde047,
+    tileTopKey: TEX.tileSanctumTop,
+    tileFillKey: TEX.tileSanctumFill,
   },
 };
 

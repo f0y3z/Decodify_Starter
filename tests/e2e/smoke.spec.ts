@@ -1,7 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 
 /**
- * End-to-end smoke tests for Decodify: Thunder Monkey — Chronicles of the Chained Sky.
+ * End-to-end smoke tests for Decodify v2: Thunder Monkey — Chronicles of the Chained Sky.
  */
 
 function collectErrors(page: Page): string[] {
@@ -43,14 +43,25 @@ async function bootToLevel(page: Page): Promise<void> {
   const scenes = await activeScenes(page);
   expect(scenes).toContain('Game');
   expect(scenes).toContain('Hud');
+
+  // Dismiss skippable Level Lore Intro Overlay
+  await page.keyboard.press('Enter');
+  await page.waitForFunction(() => {
+    const game = (window as { __DECODIFY__?: any }).__DECODIFY__;
+    const scene = game?.scene.getScene('Game');
+    return scene && scene.introActive === false;
+  });
 }
 
-test('boots, starts 1-1, and survives movement + Thunder Monkey skills', async ({ page }) => {
+test('boots, dismisses Lore Intro on 1-1, and survives movement + Cloud-Hop + skills', async ({ page }) => {
   const errors = collectErrors(page);
   await bootToLevel(page);
 
   await page.keyboard.down('ArrowRight');
-  await page.waitForTimeout(300);
+  await page.waitForTimeout(250);
+  await page.keyboard.press('Space');
+  await page.waitForTimeout(160);
+  // Nimbus Cloud-Hop double jump
   await page.keyboard.press('Space');
   await page.waitForTimeout(200);
   await page.keyboard.press('KeyJ');
@@ -62,11 +73,13 @@ test('boots, starts 1-1, and survives movement + Thunder Monkey skills', async (
   expect(errors, errors.join('\n')).toEqual([]);
 });
 
-test('defeating Stormguard opens Persuasion Gate, unlocks 1-2, and advances cleanly', async ({ page }) => {
+test('defeating Stormguard keeps arena visible above docked Persuasion Gate, unlocks 1-2, and advances cleanly', async ({
+  page,
+}) => {
   const errors = collectErrors(page);
   await bootToLevel(page);
 
-  // Defeat Stormguard directly to test Boss Defeat -> Persuasion Gate -> Seal Blessing -> Next Level
+  // Defeat Stormguard directly to test Boss Defeat -> Docked Persuasion Gate -> Seal Blessing -> Next Level
   await page.evaluate(() => {
     const game = (window as { __DECODIFY__?: any }).__DECODIFY__;
     const scene = game.scene.getScene('Game');
@@ -79,16 +92,38 @@ test('defeating Stormguard opens Persuasion Gate, unlocks 1-2, and advances clea
     { timeout: 8000 },
   );
 
-  await page.waitForSelector('#persuasion-overlay button');
-  // Click persuasive quick argument chips until convinced (offline fallback works with gateway off)
+  await page.waitForSelector('#persuasion-dock button');
+
+  // Verify character-side speech bubbles (left player, right boss) & compact bottom dock
+  const layout = await page.evaluate(() => {
+    const game = (window as { __DECODIFY__?: any }).__DECODIFY__;
+    const canvasRect = game.canvas.getBoundingClientRect();
+    const playerBubble = document.getElementById('persuasion-bubble-player')!.getBoundingClientRect();
+    const bossBubble = document.getElementById('persuasion-bubble-boss')!.getBoundingClientRect();
+    const dockRect = document.getElementById('persuasion-dock')!.getBoundingClientRect();
+    return {
+      playerCenterRatioX: (playerBubble.left + playerBubble.width / 2 - canvasRect.left) / canvasRect.width,
+      bossCenterRatioX: (bossBubble.left + bossBubble.width / 2 - canvasRect.left) / canvasRect.width,
+      dockTopRatio: (dockRect.top - canvasRect.top) / canvasRect.height,
+      dockHeightRatio: dockRect.height / canvasRect.height,
+      gameActive: game.scene.isActive('Game'),
+    };
+  });
+  expect(layout.gameActive).toBe(true);
+  expect(layout.playerCenterRatioX).toBeLessThan(0.45);
+  expect(layout.bossCenterRatioX).toBeGreaterThan(0.55);
+  expect(layout.dockTopRatio).toBeGreaterThanOrEqual(0.7);
+  expect(layout.dockHeightRatio).toBeLessThanOrEqual(0.28);
+
+  // Click persuasive quick argument chips inside #persuasion-dock until convinced (offline fallback works with gateway off)
   for (let i = 0; i < 3; i++) {
-    const advance = page.locator('#persuasion-overlay button', { hasText: 'Advance to' });
+    const advance = page.locator('#persuasion-dock button', { hasText: 'Advance to' });
     if ((await advance.count()) > 0) break;
-    await page.locator('#persuasion-overlay button').first().click();
+    await page.locator('#persuasion-dock button').first().click();
     await page.waitForTimeout(250);
   }
 
-  const advanceBtn = page.locator('#persuasion-overlay button', { hasText: 'Advance to' });
+  const advanceBtn = page.locator('#persuasion-dock button', { hasText: 'Advance to' });
   await expect(advanceBtn).toBeVisible({ timeout: 5000 });
   await advanceBtn.click();
 
@@ -104,12 +139,14 @@ test('defeating Stormguard opens Persuasion Gate, unlocks 1-2, and advances clea
     const save = JSON.parse(localStorage.getItem('decodify.save.v1') ?? 'null');
     return {
       outcome: scene?.result?.outcome ?? null,
+      gameStillActive: game.scene.isActive('Game'),
       unlocked: save?.unlocked ?? [],
       best: save?.best ?? {},
     };
   });
 
   expect(result.outcome).toBe('complete');
+  expect(result.gameStillActive).toBe(false);
   expect(result.unlocked).toContain('1-2');
   expect(result.best['1-1']).toBeTruthy();
 

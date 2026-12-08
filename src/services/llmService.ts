@@ -1,4 +1,4 @@
-import { aiConfig } from '@/ai/client';
+import { askChat, type ChatMessage } from '@/ai/client';
 import type { BossConfig, BossId, PersuasionResult, PersuasionTurn } from '@/types';
 
 const PERSUASION_TIMEOUT_MS = 12_000;
@@ -14,15 +14,19 @@ export interface PersuasionRequest {
   sealsYielded: BossId[];
 }
 
-interface ChatMessage {
-  role: 'system' | 'user' | 'assistant';
-  content: string;
-}
-
-interface RawCompletion {
-  offline?: boolean;
-  choices?: Array<{ message?: { content?: string } }>;
-}
+const HIERARCHY_BELOW: Record<BossId, Array<{ id: BossId; label: string }>> = {
+  stormguard: [],
+  thunderlord: [{ id: 'stormguard', label: 'Stormguard (Outer Gate Guardian)' }],
+  stormlord: [
+    { id: 'stormguard', label: 'Stormguard (Outer Gate Guardian)' },
+    { id: 'thunderlord', label: 'General Thunderlord (Bastion Commander)' },
+  ],
+  thundergod: [
+    { id: 'stormguard', label: 'Stormguard (Outer Gate Guardian)' },
+    { id: 'thunderlord', label: 'General Thunderlord (Bastion Commander)' },
+    { id: 'stormlord', label: 'Warlord Stormlord (Your Right-Hand)' },
+  ],
+};
 
 /**
  * Extract and validate structured persuasion JSON from an LLM response.
@@ -31,6 +35,7 @@ interface RawCompletion {
 export function parsePersuasionJson(
   rawText: string,
   previousScore: number,
+  threshold: number = CONVINCE_THRESHOLD,
 ): Omit<PersuasionResult, 'source'> | null {
   if (!rawText || typeof rawText !== 'string') return null;
 
@@ -57,7 +62,7 @@ export function parsePersuasionJson(
       ? Math.max(0, Math.min(100, Math.round(rawScore)))
       : previousScore;
 
-    const convinced = Boolean(parsed.convinced) || persuasion_score >= CONVINCE_THRESHOLD;
+    const convinced = persuasion_score >= threshold;
     return {
       boss_reply: reply,
       persuasion_score,
@@ -68,34 +73,53 @@ export function parsePersuasionJson(
   }
 }
 
+function buildHierarchyContext(bossId: BossId, sealsYielded: BossId[]): string {
+  const below = HIERARCHY_BELOW[bossId];
+  if (below.length === 0) return '';
+
+  const yieldedLabels = below
+    .filter((entry) => sealsYielded.includes(entry.id))
+    .map((entry) => entry.label);
+  const unbrokenLabels = below
+    .filter((entry) => !sealsYielded.includes(entry.id))
+    .map((entry) => entry.label);
+
+  const yieldedLine =
+    yieldedLabels.length > 0
+      ? `Already yielded to Thunder Monkey: ${yieldedLabels.join(', ')}.`
+      : 'None of your lower commanders have yielded yet.';
+  const unbrokenLine =
+    unbrokenLabels.length > 0 ? ` Still holding their Seal: ${unbrokenLabels.join(', ')}.` : '';
+
+  return `\nChain of Command Status: ${yieldedLine}${unbrokenLine} React dynamically to this hierarchy state when relevant.`;
+}
+
 function buildSystemPrompt(req: PersuasionRequest): string {
-  const subordinateCount = req.sealsYielded.filter((id) => id !== 'thundergod').length;
-  const subordinatesNote =
-    req.boss.id === 'thundergod'
-      ? `\nContext on your 3 subordinates: ${subordinateCount}/3 (${
-          req.sealsYielded.length > 0 ? req.sealsYielded.join(', ') : 'none'
-        }) have already yielded their Sky-Seals to Thunder Monkey. React directly to this fact.`
-      : '';
+  const threshold = req.boss.persuasionThreshold ?? CONVINCE_THRESHOLD;
+  const hierarchyNote = buildHierarchyContext(req.boss.id, req.sealsYielded);
 
-  return `${req.boss.systemPrompt}${subordinatesNote}
+  return `${req.boss.systemPrompt}${hierarchyNote}
 
-Current state:
-- Current persuasion_score: ${req.currentScore}/100 (convinced becomes true at >= ${CONVINCE_THRESHOLD})
-- Turn: ${req.turnNumber} of ${req.maxTurns}
+Evaluation rules (be skeptical and critical):
+- Start from current persuasion_score (${req.currentScore}/100). Raise it meaningfully (+15 to +35) ONLY when the player directly engages with your specific motivation and philosophy.
+- Give +0 or reduce persuasion_score (-5 to -20) for lazy flattery, intimidation, off-topic remarks, or one-word replies.
+- Threshold to set convinced=true is persuasion_score >= ${threshold}.
+- Turn: ${req.turnNumber} of ${req.maxTurns}.
 
 Respond with ONE valid JSON object ONLY (no markdown, no extra text):
 {
-  "boss_reply": "In-character 1-3 sentence response reacting specifically to the player's argument",
+  "boss_reply": "In-character 1-3 sentence critical response reacting directly to the player's argument",
   "persuasion_score": <integer 0-100 reflecting cumulative conviction>,
-  "convinced": <boolean, true when persuasion_score >= ${CONVINCE_THRESHOLD}>
+  "convinced": <boolean, true when persuasion_score >= ${threshold}>
 }`;
 }
 
 /**
  * Deterministic boss-specific offline persuasion evaluator.
- * Guarantees the game is 100% playable and winnable even with the AI gateway off.
+ * Guarantees the game is 100% playable and winnable even when offline.
  */
 export function evaluateOfflinePersuasion(req: PersuasionRequest): PersuasionResult {
+  const threshold = req.boss.persuasionThreshold ?? CONVINCE_THRESHOLD;
   const msg = req.playerMessage.toLowerCase().trim();
   const words = msg.split(/\s+/).filter(Boolean);
 
@@ -115,10 +139,9 @@ export function evaluateOfflinePersuasion(req: PersuasionRequest): PersuasionRes
 
   let delta = posHits * 20 + thoughtfulBonus - negHits * 18;
   if (posHits === 0 && negHits === 0) {
-    delta = words.length >= 5 ? 8 : -5;
+    delta = words.length >= 5 ? 6 : -8;
   }
 
-  // Only add subordinate bonus once when player references commanders/subordinates or strong argument
   if (
     req.boss.id === 'thundergod' &&
     subordinateBonus > 0 &&
@@ -133,7 +156,7 @@ export function evaluateOfflinePersuasion(req: PersuasionRequest): PersuasionRes
   }
 
   const nextScore = Math.max(0, Math.min(100, req.currentScore + delta));
-  const convinced = nextScore >= CONVINCE_THRESHOLD;
+  const convinced = nextScore >= threshold;
 
   const boss_reply = craftOfflineReply(req.boss.id, posHits, negHits, convinced, subordinateCount);
   return {
@@ -214,30 +237,14 @@ function craftOfflineReply(
 }
 
 /**
- * Send player persuasion message to the configured OpenAI-compatible LLM gateway,
- * falling back cleanly to `evaluateOfflinePersuasion` when offline or invalid.
+ * Send full multi-turn persuasion conversation to the configured LLM gateway via `src/ai/client.ts`.
+ * Falls back to `evaluateOfflinePersuasion` only if the network request fails or returns invalid JSON.
  */
 export async function sendPersuasionTurn(req: PersuasionRequest): Promise<PersuasionResult> {
-  const { baseUrl, apiKey, model } = aiConfig();
-
-  // In a static production build with only the dev-proxy default `/llm/v1`,
-  // skip network call cleanly unless a real endpoint/proxy was configured.
-  const isProdDefaultProxy =
-    typeof import.meta !== 'undefined' &&
-    Boolean(import.meta.env?.PROD) &&
-    baseUrl === '/llm/v1' &&
-    !import.meta.env?.VITE_AI_BASE_URL;
-
-  if (isProdDefaultProxy) {
-    return evaluateOfflinePersuasion(req);
-  }
-
-  const controller = new AbortController();
-  const timeout = setTimeout(() => controller.abort(), PERSUASION_TIMEOUT_MS);
+  const threshold = req.boss.persuasionThreshold ?? CONVINCE_THRESHOLD;
 
   const messages: ChatMessage[] = [{ role: 'system', content: buildSystemPrompt(req) }];
-
-  for (const turn of req.history.slice(-8)) {
+  for (const turn of req.history) {
     messages.push({
       role: turn.role === 'player' ? 'user' : 'assistant',
       content: turn.text,
@@ -245,40 +252,23 @@ export async function sendPersuasionTurn(req: PersuasionRequest): Promise<Persua
   }
   messages.push({ role: 'user', content: req.playerMessage });
 
-  try {
-    const response = await fetch(`${baseUrl.replace(/\/+$/, '')}/chat/completions`, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        ...(apiKey ? { Authorization: `Bearer ${apiKey}` } : {}),
-      },
-      body: JSON.stringify({
-        model,
-        messages,
-        temperature: 0.65,
-      }),
-      signal: controller.signal,
-    });
+  const rawContent = await askChat(messages, {
+    temperature: 0.65,
+    timeoutMs: PERSUASION_TIMEOUT_MS,
+    jsonMode: true,
+  });
 
-    if (!response.ok) {
-      return evaluateOfflinePersuasion(req);
-    }
-
-    const data = (await response.json()) as RawCompletion;
-    if (data.offline) return evaluateOfflinePersuasion(req);
-    const rawContent = data.choices?.[0]?.message?.content;
-    if (!rawContent) return evaluateOfflinePersuasion(req);
-
-    const parsed = parsePersuasionJson(rawContent, req.currentScore);
-    if (!parsed) return evaluateOfflinePersuasion(req);
-
-    return {
-      ...parsed,
-      source: 'llm',
-    };
-  } catch {
+  if (!rawContent) {
     return evaluateOfflinePersuasion(req);
-  } finally {
-    clearTimeout(timeout);
   }
+
+  const parsed = parsePersuasionJson(rawContent, req.currentScore, threshold);
+  if (!parsed) {
+    return evaluateOfflinePersuasion(req);
+  }
+
+  return {
+    ...parsed,
+    source: 'llm',
+  };
 }

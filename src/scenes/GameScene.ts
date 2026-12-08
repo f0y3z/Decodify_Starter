@@ -13,7 +13,6 @@ import type { Boss } from '@/entities/Boss';
 import type { Coin } from '@/entities/Coin';
 import type { Enemy } from '@/entities/Enemy';
 import type { MovingPlatform } from '@/entities/MovingPlatform';
-import type { Npc } from '@/entities/Npc';
 import type { Spring } from '@/entities/Spring';
 import type { CombatArenaScene, CombatTarget, ThunderMonkey } from '@/entities/ThunderMonkey';
 import { getLevel, nextLevel } from '@/levels/worlds';
@@ -22,15 +21,16 @@ import { input } from '@/systems/InputManager';
 import { LevelManager } from '@/systems/LevelManager';
 import { save } from '@/systems/SaveManager';
 import { WeatherSystem } from '@/systems/WeatherSystem';
+import { LoreIntroOverlay } from '@/ui/LoreIntro';
 import { TuningPanel } from '@/ui/TuningPanel';
-import type { LevelDef, RunResult } from '@/types';
+import type { LevelDef, RunResult, ThemeName } from '@/types';
 
 export interface WorldGroups {
   coins: Phaser.Physics.Arcade.Group;
   enemies: Phaser.Physics.Arcade.Group;
   bosses: Phaser.Physics.Arcade.Group;
   orbs: Phaser.Physics.Arcade.Group;
-  npcs: Phaser.Physics.Arcade.StaticGroup;
+  barriers: Phaser.Physics.Arcade.StaticGroup;
   springs: Phaser.Physics.Arcade.StaticGroup;
   hazards: Phaser.Physics.Arcade.StaticGroup;
   platforms: Phaser.Physics.Arcade.Group;
@@ -41,9 +41,12 @@ interface GameSceneData {
 }
 
 /**
- * Main gameplay scene: builds the stage, runs the dynamic WeatherSystem,
- * executes Thunder Monkey combat, manages Boss wave encounters,
- * and opens the LLM Persuasion Gate upon Boss defeat.
+ * v2 Gameplay Scene:
+ * - Biome-specific backdrops & continuous floors
+ * - Skippable Lore Intro overlay
+ * - Boss Arena energy barrier lock & camera framing
+ * - Personalized Boss signature attacks (Shield Charge, Copper Arc, Hurricane Vortex, Judgment Columns)
+ * - Keeps Thunder Monkey (left) and kneeling Boss (right) visible when PersuasionScene docks at bottom
  */
 export class GameScene extends Phaser.Scene implements CombatArenaScene {
   groups!: WorldGroups;
@@ -52,11 +55,16 @@ export class GameScene extends Phaser.Scene implements CombatArenaScene {
   levelDef!: LevelDef;
   weather!: WeatherSystem;
   boss?: Boss;
+  introActive = false;
 
   private finished = false;
   private dying = false;
   private bossCleared = false;
+  private arenaLocked = false;
+  private vortexPullUntil = 0;
+  private vortexOriginX = 0;
   private lastSafePos = { x: 0, y: 0 };
+  private loreIntro?: LoreIntroOverlay;
   private tuning?: TuningPanel;
   private platformPrev = new Map<MovingPlatform, { x: number; y: number }>();
 
@@ -76,16 +84,20 @@ export class GameScene extends Phaser.Scene implements CombatArenaScene {
     this.finished = false;
     this.dying = false;
     this.bossCleared = false;
+    this.arenaLocked = false;
+    this.vortexPullUntil = 0;
     this.boss = undefined;
     this.platformPrev.clear();
+
     gameState.startLevel(def.id);
     input.setLocked(false);
     input.clearTransient();
 
     this.physics.world.gravity.y = TUNING.gravity;
 
-    const theme = resolveTheme(def.theme);
-    createBackground(this, theme, (def.map[0]?.length ?? 0) * GAME.TILE_SIZE);
+    const themeName = (def.theme ?? 'gate') as ThemeName;
+    const theme = resolveTheme(themeName);
+    createBackground(this, theme, (def.map[0]?.length ?? 0) * GAME.TILE_SIZE, themeName);
 
     const meta = getLevelMeta(def.id);
     this.weather = new WeatherSystem(this, meta.weather);
@@ -95,7 +107,7 @@ export class GameScene extends Phaser.Scene implements CombatArenaScene {
       enemies: this.physics.add.group(),
       bosses: this.physics.add.group(),
       orbs: this.physics.add.group({ allowGravity: false }),
-      npcs: this.physics.add.staticGroup(),
+      barriers: this.physics.add.staticGroup(),
       springs: this.physics.add.staticGroup(),
       hazards: this.physics.add.staticGroup(),
       platforms: this.physics.add.group({ allowGravity: false }),
@@ -125,9 +137,26 @@ export class GameScene extends Phaser.Scene implements CombatArenaScene {
 
     this.bindKeys();
 
+    // Skippable Level Lore Intro Overlay
+    this.introActive = true;
+    input.setLocked(true);
+    this.physics.world.pause();
+    this.loreIntro = new LoreIntroOverlay(this, meta, () => {
+      this.introActive = false;
+      this.loreIntro = undefined;
+      if (!this.finished) {
+        input.setLocked(false);
+        this.physics.world.resume();
+        if (def.hint) bus.emit('toast', { text: def.hint });
+      }
+    });
+
     this.events.once('shutdown', () => {
       this.scene.stop(SCENES.HUD);
+      this.scene.stop(SCENES.PERSUASION);
       this.weather?.destroy();
+      this.loreIntro?.destroy();
+      this.loreIntro = undefined;
       this.tuning?.destroy();
       this.tuning = undefined;
     });
@@ -150,16 +179,50 @@ export class GameScene extends Phaser.Scene implements CombatArenaScene {
     return targets;
   }
 
+  lockArena(arenaStartX: number): void {
+    if (this.arenaLocked) return;
+    this.arenaLocked = true;
+
+    // Raise glowing energy barrier behind Thunder Monkey so boss cannot be skipped/kited out
+    const wallX = arenaStartX - 16;
+    for (let y = 16; y < 11 * GAME.TILE_SIZE; y += 32) {
+      const seg = this.add.image(wallX, y, TEX.barrier).setDepth(DEPTH.effects);
+      this.physics.add.existing(seg, true);
+      this.groups.barriers.add(seg);
+    }
+
+    // Clamp player cleanly inside the arena if right on threshold
+    if (this.player.x < arenaStartX + 18) {
+      this.player.x = arenaStartX + 18;
+    }
+
+    const cam = this.cameras.main;
+    const arenaWidth = Math.max(GAME.WIDTH, this.level.widthPx - (arenaStartX - 24));
+    cam.setBounds(
+      Math.max(0, this.level.widthPx - arenaWidth),
+      0,
+      arenaWidth,
+      Math.max(this.level.heightPx, GAME.HEIGHT),
+    );
+    this.cameras.main.shake(90, 0.004);
+  }
+
   override update(time: number, delta: number): void {
     if (!this.level || !this.player) return;
 
     this.physics.world.gravity.y = TUNING.gravity;
 
-    if (this.finished || this.dying) return;
+    if (this.introActive || this.finished || this.dying) return;
 
     this.weather.update(delta);
     this.player.update(time, delta);
     this.carryRiders();
+
+    if (time < this.vortexPullUntil && !this.player.dead) {
+      const pullDir = this.vortexOriginX > this.player.x ? 1 : -1;
+      const dt = Math.min(delta, 40) / 1000;
+      this.player.body.setVelocityX(this.player.body.velocity.x + pullDir * 320 * dt);
+    }
 
     if (this.player.body.blocked.down && this.level.isSolidAt(this.player.x, this.player.body.bottom + 8)) {
       this.lastSafePos = { x: this.player.x, y: this.player.y - 6 };
@@ -184,14 +247,17 @@ export class GameScene extends Phaser.Scene implements CombatArenaScene {
     this.physics.add.collider(this.player, this.level.solids);
     this.physics.add.collider(this.player, this.level.oneways);
     this.physics.add.collider(this.player, this.groups.platforms);
+    this.physics.add.collider(this.player, this.groups.barriers);
 
     this.physics.add.collider(this.groups.enemies, this.level.solids);
     this.physics.add.collider(this.groups.enemies, this.level.oneways);
     this.physics.add.collider(this.groups.enemies, this.groups.platforms);
+    this.physics.add.collider(this.groups.enemies, this.groups.barriers);
     this.physics.add.collider(this.groups.enemies, this.groups.enemies);
 
     this.physics.add.collider(this.groups.bosses, this.level.solids);
     this.physics.add.collider(this.groups.bosses, this.level.oneways);
+    this.physics.add.collider(this.groups.bosses, this.groups.barriers);
 
     this.physics.add.collider(this.groups.orbs, this.level.solids, (orb) => {
       this.burst((orb as Phaser.GameObjects.Sprite).x, (orb as Phaser.GameObjects.Sprite).y, 0xfb7185, 5);
@@ -213,7 +279,7 @@ export class GameScene extends Phaser.Scene implements CombatArenaScene {
     this.physics.add.overlap(this.player, this.groups.orbs, (_p, object) => {
       const orb = object as Phaser.Physics.Arcade.Image;
       const fromX = orb.x;
-      this.burst(orb.x, orb.y, 0xfb7185, 6);
+      this.burst(orb.x, orb.y, 0xfbbf24, 6);
       orb.destroy();
       this.applyPlayerDamage(16, fromX);
     });
@@ -226,32 +292,31 @@ export class GameScene extends Phaser.Scene implements CombatArenaScene {
       this.handleSpring(object as Spring);
     });
 
-    this.physics.add.overlap(this.player, this.groups.npcs, (_p, object) => {
-      (object as Npc).talk(this.time.now);
-    });
-
     if (this.level.goal) {
       this.physics.add.overlap(this.player, this.level.goal, () => {
         if (this.boss && this.boss.alive) {
           bus.emit('toast', {
-            text: `Defeat ${this.boss.config.name} first to confront the Sky-Seal!`,
+            text: `Defeat ${this.boss.config.name} to confront the Sky-Seal!`,
           });
           return;
         }
-        if (this.bossCleared) {
-          this.openPersuasionGate();
-          return;
-        }
+        if (this.bossCleared) return;
         this.completeLevel();
       });
     }
   }
 
   private bindKeys(): void {
-    this.input.keyboard?.on('keydown-ESC', () => this.pauseGame());
-    this.input.keyboard?.on('keydown-P', () => this.pauseGame());
+    this.input.keyboard?.on('keydown-ESC', () => {
+      if (!this.introActive && !this.bossCleared) this.pauseGame();
+    });
+    this.input.keyboard?.on('keydown-P', () => {
+      if (!this.introActive && !this.bossCleared) this.pauseGame();
+    });
     this.input.keyboard?.on('keydown-R', () => {
-      if (!this.finished) this.scene.restart({ levelId: this.levelDef.id });
+      if (!this.finished && !this.introActive && !this.bossCleared) {
+        this.scene.restart({ levelId: this.levelDef.id });
+      }
     });
     this.input.keyboard?.on('keydown-BACKTICK', () => {
       if (!this.tuning) this.tuning = new TuningPanel(this);
@@ -259,20 +324,130 @@ export class GameScene extends Phaser.Scene implements CombatArenaScene {
     });
   }
 
-  /* ------------------------------------------------------- interaction */
+  /* ------------------------------------------------------- VFX & Boss Attacks */
 
-  spawnBossOrb(x: number, y: number, vx: number, vy: number): void {
-    const orb = this.physics.add.image(x, y, TEX.orb).setDepth(DEPTH.effects);
-    this.groups.orbs.add(orb);
-    const body = orb.body as Phaser.Physics.Arcade.Body;
-    body.setAllowGravity(false);
-    body.setCircle(6, 2, 2);
-    body.setVelocity(vx, vy);
+  /** Thick multi-segment jagged cyan-and-gold lightning bolt from sky top down to target. */
+  drawLightningStrike(targetX: number, targetY: number, color = 0x38bdf8): void {
+    const g = this.add.graphics().setDepth(DEPTH.effects + 3);
+    const startY = Math.max(0, this.cameras.main.scrollY - 12);
+    const segments = 9;
+    const pts: Array<{ x: number; y: number }> = [{ x: targetX, y: startY }];
 
-    this.time.delayedCall(2800, () => {
-      if (orb.active) orb.destroy();
+    for (let i = 1; i < segments; i++) {
+      const t = i / segments;
+      const jitter = (Math.random() - 0.5) * 28;
+      pts.push({
+        x: targetX + jitter,
+        y: Phaser.Math.Linear(startY, targetY + 10, t),
+      });
+    }
+    pts.push({ x: targetX, y: targetY + 12 });
+
+    // Outer electric aura
+    g.lineStyle(10, color, 0.35);
+    g.beginPath();
+    g.moveTo(pts[0].x, pts[0].y);
+    for (let i = 1; i < pts.length; i++) g.lineTo(pts[i].x, pts[i].y);
+    g.strokePath();
+
+    // Mid gold core
+    g.lineStyle(5, 0xfef08a, 0.9);
+    g.beginPath();
+    g.moveTo(pts[0].x, pts[0].y);
+    for (let i = 1; i < pts.length; i++) g.lineTo(pts[i].x, pts[i].y);
+    g.strokePath();
+
+    // Bright white filament
+    g.lineStyle(2, 0xffffff, 1);
+    g.beginPath();
+    g.moveTo(pts[0].x, pts[0].y);
+    for (let i = 1; i < pts.length; i++) g.lineTo(pts[i].x, pts[i].y);
+    g.strokePath();
+
+    this.tweens.add({
+      targets: g,
+      alpha: 0,
+      duration: 240,
+      onComplete: () => g.destroy(),
     });
   }
+
+  /** Thunderlord: fast horizontal brass-lightning floor arc. */
+  spawnFloorArc(x: number, y: number, vx: number): void {
+    const arc = this.physics.add.image(x, y, TEX.copperArc).setDepth(DEPTH.effects);
+    this.groups.orbs.add(arc);
+    const body = arc.body as Phaser.Physics.Arcade.Body;
+    body.setAllowGravity(false);
+    body.setSize(24, 14);
+    body.setVelocity(vx, 0);
+    arc.setFlipX(vx < 0);
+
+    this.time.delayedCall(2600, () => {
+      if (arc.active) arc.destroy();
+    });
+  }
+
+  /** Stormlord: swirling hurricane vortex pull + localized lightning strikes. */
+  triggerHurricaneVortex(originX: number, originY: number): void {
+    this.vortexOriginX = originX;
+    this.vortexPullUntil = this.time.now + 2100;
+
+    const ring = this.add
+      .circle(originX, originY, 30, 0xc084fc, 0.16)
+      .setDepth(DEPTH.effects)
+      .setStrokeStyle(3, 0xc084fc, 0.85);
+    this.tweens.add({
+      targets: ring,
+      radius: 260,
+      alpha: 0,
+      duration: 900,
+      repeat: 1,
+      onComplete: () => ring.destroy(),
+    });
+
+    // Drop 2 localized lightning strikes near player's path
+    [650, 1400].forEach((delay) => {
+      this.time.delayedCall(delay, () => {
+        if (!this.boss?.alive || this.finished) return;
+        const targetX = this.player.x + (Math.random() - 0.5) * 40;
+        this.spawnJudgmentColumn(targetX, 11 * GAME.TILE_SIZE, 600);
+      });
+    });
+  }
+
+  /** Thunder God / Stormlord: glowing floor warning rune followed by vertical lightning pillar. */
+  spawnJudgmentColumn(colX: number, floorY: number, warningMs = 1050): void {
+    const rune = this.add
+      .image(colX, floorY - 6, TEX.runeWarning)
+      .setDepth(DEPTH.effects);
+    const guide = this.add
+      .rectangle(colX, floorY - 160, 26, 320, 0xfde047, 0.14)
+      .setDepth(DEPTH.effects - 1);
+
+    this.tweens.add({
+      targets: [rune, guide],
+      alpha: 0.9,
+      duration: 180,
+      yoyo: true,
+      repeat: Math.max(1, Math.floor(warningMs / 360)),
+    });
+
+    this.time.delayedCall(warningMs, () => {
+      rune.destroy();
+      guide.destroy();
+      if (!this.boss?.alive || this.finished) return;
+
+      this.drawLightningStrike(colX, floorY - 10, 0xfde047);
+      this.burst(colX, floorY - 10, 0xfde047, 12);
+      sfx.thunder();
+
+      if (Math.abs(this.player.x - colX) <= 28 && this.player.y >= floorY - 190) {
+        this.applyPlayerDamage(20, colX);
+      }
+    });
+  }
+
+  /* ------------------------------------------------------- interaction */
 
   private handlePowerPickup(pickup: Coin): void {
     if (!pickup.collect()) return;
@@ -301,7 +476,7 @@ export class GameScene extends Phaser.Scene implements CombatArenaScene {
       return;
     }
 
-    const dmg = enemy instanceof ArmyEnemy ? enemy.contactDamage : 16;
+    const dmg = enemy instanceof ArmyEnemy ? enemy.contactDamage : 15;
     this.applyPlayerDamage(dmg, enemy.x);
   }
 
@@ -311,7 +486,7 @@ export class GameScene extends Phaser.Scene implements CombatArenaScene {
     const stomping = player.body.velocity.y > 40 && player.body.bottom <= boss.body.top + 20;
     if (stomping) {
       player.bounce();
-      boss.takeDamage(15, 160, 0, 'stomp');
+      boss.takeDamage(16, 160, 0, 'stomp', player.x);
       this.burst(boss.x, boss.body.top, 0xfef08a, 8);
       return;
     }
@@ -327,7 +502,7 @@ export class GameScene extends Phaser.Scene implements CombatArenaScene {
     }
     this.player.body.reset(this.lastSafePos.x, this.lastSafePos.y);
     this.cameras.main.shake(110, 0.006);
-    bus.emit('toast', { text: 'Fell into the abyss! -35 HP' });
+    bus.emit('toast', { text: 'Abyss fall! -35 HP' });
   }
 
   private applyPlayerDamage(amount: number, fromX: number): void {
@@ -357,25 +532,59 @@ export class GameScene extends Phaser.Scene implements CombatArenaScene {
     if (this.finished || this.bossCleared) return;
     this.bossCleared = true;
     this.finished = true;
+    this.introActive = false;
+    this.loreIntro?.destroy();
+    this.loreIntro = undefined;
 
-    this.player.body.setVelocity(0, 0);
+    this.vortexPullUntil = 0;
     this.groups.orbs.clear(true, true);
+    this.player.body.setVelocity(0, 0);
+
+    // Frame Thunder Monkey (left) and kneeling Boss (right) in upper 60% of the screen
+    const meta = getLevelMeta(this.levelDef.id);
+    const arenaMin = meta.arenaStartTile * GAME.TILE_SIZE + 80;
+    const arenaMax = this.level.widthPx - 90;
+    const midX = (arenaMin + arenaMax) / 2;
+    const floorY = 11 * GAME.TILE_SIZE;
+
+    this.player.body.reset(midX - 175, floorY - 16);
+    this.player.setFlipX(false);
+    this.player.play('player-idle');
+
+    boss.body.setAllowGravity(false);
+    boss.body.reset(midX + 175, floorY - 34);
+    boss.setFlipX(false);
+    boss.play(`${boss.config.texture}-kneel`, true);
+
+    const cam = this.cameras.main;
+    cam.stopFollow();
+    cam.setBounds(
+      Math.max(0, midX - GAME.WIDTH / 2),
+      0,
+      GAME.WIDTH,
+      this.level.heightPx + 180,
+    );
+    // Pan camera so arena floor sits around 59% height: ample room above for speech bubbles & below for input bar
+    cam.pan(midX, floorY - 50, 600, 'Sine.easeOut');
 
     bus.emit('toast', {
-      text: `${boss.config.name} defeated! Now shatter their conviction to open the Sky-Seal...`,
+      text: `${boss.config.name} kneels! Shatter their conviction to open the Sky-Seal.`,
     });
 
-    this.time.delayedCall(900, () => this.openPersuasionGate());
+    this.time.delayedCall(700, () => this.openPersuasionGate());
   }
 
   private openPersuasionGate(): void {
     const meta = getLevelMeta(this.levelDef.id);
     input.setLocked(true);
+    this.physics.world.pause();
     this.scene.stop(SCENES.HUD);
-    this.scene.start(SCENES.PERSUASION, {
+    // Launch PersuasionScene OVER GameScene so Thunder Monkey & kneeling Boss stay visible!
+    this.scene.launch(SCENES.PERSUASION, {
       levelId: this.levelDef.id,
       boss: meta.boss,
     });
+    this.scene.bringToTop(SCENES.PERSUASION);
   }
 
   private killPlayer(): void {

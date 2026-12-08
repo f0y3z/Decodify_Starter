@@ -33,7 +33,7 @@ export interface LevelDef {
   id: string;
   world: number;
   name: string;
-  /** Visual theme. Defaults to `meadow`. */
+  /** Visual theme. */
   theme?: ThemeName;
   /** Optional override; defaults to GAME.TILE_SIZE (32). */
   tileSize?: number;
@@ -43,26 +43,41 @@ export interface LevelDef {
   legend: Record<string, TileKind>;
   /** Equal-length rows of characters. */
   map: string[];
-  /** Enemies, pickups, NPCs, the goal, platforms… */
+  /** Enemies, pickups, boss, the goal, platforms… */
   objects?: SpawnSpec[];
   /** Short line shown when the level starts. */
   hint?: string;
 }
 
-export type ThemeName = 'meadow' | 'cave' | 'dusk' | 'gate' | 'bastion' | 'citadel' | 'throne';
+export type ThemeName =
+  | 'meadow'
+  | 'cave'
+  | 'dusk'
+  | 'gate'
+  | 'desert'
+  | 'tempest'
+  | 'sanctum';
 
-/** Theme colours + which tile textures to draw. */
+/** Theme colours + parallax accent direction. */
 export interface Theme {
   sky: number;
   hillFar: number;
   hillNear: number;
   cloud: number;
   accent: number;
+  tileTopKey?: string;
+  tileFillKey?: string;
 }
 
-export type WeatherMode = 'clear' | 'cloudy';
+export type WeatherMode = 'clear' | 'gathering' | 'cloudy' | 'locked_clear';
 
 export type BossId = 'stormguard' | 'thunderlord' | 'stormlord' | 'thundergod';
+
+export type MinionType =
+  | 'enemy.sentry'
+  | 'enemy.conduit'
+  | 'enemy.ravager'
+  | 'enemy.seraph';
 
 export interface SealReward {
   label: string;
@@ -75,7 +90,8 @@ export interface SealReward {
 export interface WeatherSchedule {
   clearMs: number;
   cloudyMs: number;
-  startMode: WeatherMode;
+  gatheringMs?: number;
+  startMode: 'clear' | 'cloudy';
 }
 
 export interface BossConfig {
@@ -84,14 +100,17 @@ export interface BossConfig {
   rank: string;
   subordinateTo: string;
   texture: string;
+  minionType: MinionType;
   maxHp: number;
   speed: number;
   attackCooldownMs: number;
   summonIntervalMs: number;
   minionsPerWave: number;
   maxActiveMinions: number;
+  persuasionThreshold: number;
   persuasionTheme: string;
   persuasionHint: string;
+  signatureAttackName: string;
   openingLine: string;
   systemPrompt: string;
   quickPrompts: string[];
@@ -106,6 +125,8 @@ export interface LevelMetaConfig {
   stageNumber: number;
   title: string;
   subtitle: string;
+  loreBriefing: string;
+  arenaStartTile: number;
   weather: WeatherSchedule;
   pickupDensity: 'generous' | 'scarce' | 'moderate' | 'storm';
   boss: BossConfig;
@@ -131,16 +152,22 @@ export interface GameEvents {
   'score:changed': { score: number };
   'hp:changed': { hp: number; maxHp: number };
   'power:changed': { power: number; maxPower: number; perKill: number };
-  'weather:changed': { mode: WeatherMode; remainingMs: number; totalMs: number };
+  'weather:changed': {
+    mode: WeatherMode;
+    remainingMs: number;
+    totalMs: number;
+    lockedByBoss?: boolean;
+  };
   'skills:changed': {
     hammerCooldownMs: number;
     thunderCooldownMs: number;
     ultimateCooldownMs: number;
     power: number;
     isCloudy: boolean;
+    lockedByBoss?: boolean;
   };
   'boss:spawned': { bossId: BossId; name: string; rank: string; hp: number; maxHp: number };
-  'boss:hp': { hp: number; maxHp: number; stunned: boolean };
+  'boss:hp': { hp: number; maxHp: number; stunned: boolean; shielded?: boolean };
   'boss:defeated': { bossId: BossId; levelId: string };
   'seals:changed': { sealsYielded: string[] };
   'level:started': {

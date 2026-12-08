@@ -3,8 +3,7 @@ import { TEX } from '@/core/textures';
 import type { PlayerSpec } from '@/content/player';
 
 /**
- * Animation definitions, built from the player spec so that swapping the hero
- * sheet is a data change rather than a code change.
+ * Registers player, 4 biome minion, and 4 boss animations.
  */
 export function registerAnimations(scene: Phaser.Scene, spec: PlayerSpec): void {
   const frames = (indices: number[]) => indices.map((frame) => ({ key: spec.texture, frame }));
@@ -15,16 +14,43 @@ export function registerAnimations(scene: Phaser.Scene, spec: PlayerSpec): void 
   create(scene, 'player-fall', frames(spec.anims.fall), 1, 0);
   create(scene, 'player-hurt', frames(spec.anims.hurt), 1, 0);
 
-  create(
-    scene,
-    'walker-walk',
-    [
-      { key: TEX.walker, frame: 0 },
-      { key: TEX.walker, frame: 1 },
-    ],
-    6,
-    -1,
-  );
+  for (const key of [TEX.sentry, TEX.conduit, TEX.ravager, TEX.seraph]) {
+    create(
+      scene,
+      `${key}-move`,
+      [
+        { key, frame: 0 },
+        { key, frame: 1 },
+      ],
+      6,
+      -1,
+    );
+    create(scene, `${key}-attack`, [{ key, frame: 2 }], 1, 0);
+    create(scene, `${key}-hurt`, [{ key, frame: 3 }], 1, 0);
+  }
+
+  for (const key of [
+    TEX.bossStormguard,
+    TEX.bossThunderlord,
+    TEX.bossStormlord,
+    TEX.bossThundergod,
+  ]) {
+    create(scene, `${key}-idle`, [{ key, frame: 0 }], 2, -1);
+    create(
+      scene,
+      `${key}-move`,
+      [
+        { key, frame: 0 },
+        { key, frame: 1 },
+      ],
+      5,
+      -1,
+    );
+    create(scene, `${key}-telegraph`, [{ key, frame: 2 }], 1, 0);
+    create(scene, `${key}-attack`, [{ key, frame: 3 }], 1, 0);
+    create(scene, `${key}-hurt`, [{ key, frame: 4 }], 1, 0);
+    create(scene, `${key}-kneel`, [{ key, frame: 5 }], 1, 0);
+  }
 }
 
 function create(

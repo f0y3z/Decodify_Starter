@@ -1,7 +1,6 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { getLevelMeta } from '@/config/levels';
 import {
-  CONVINCE_THRESHOLD,
   evaluateOfflinePersuasion,
   parsePersuasionJson,
 } from '@/services/llmService';
@@ -9,18 +8,38 @@ import { BASE_STATS, gameState } from '@/systems/GameState';
 import { WeatherCycle } from '@/systems/WeatherSystem';
 
 describe('WeatherCycle', () => {
-  it('cycles between clear and cloudy according to schedule', () => {
-    const cycle = new WeatherCycle({ clearMs: 10000, cloudyMs: 5000, startMode: 'clear' });
+  it('cycles clear -> 2s gathering telegraph -> cloudy -> clear, and supports forceClear lock', () => {
+    const cycle = new WeatherCycle({
+      clearMs: 10000,
+      cloudyMs: 5000,
+      gatheringMs: 2000,
+      startMode: 'clear',
+    });
+    expect(cycle.mode).toBe('clear');
     expect(cycle.isCloudy).toBe(false);
-    expect(cycle.advance(5000)).toBe(false);
-    expect(cycle.remainingMs).toBe(5000);
+    expect(cycle.advance(4000)).toBe(false);
+    expect(cycle.remainingMs).toBe(4000);
 
-    expect(cycle.advance(5000)).toBe(true);
+    // After 8000ms total clear, enters 2000ms gathering telegraph
+    expect(cycle.advance(4000)).toBe(true);
+    expect(cycle.mode).toBe('gathering');
+    expect(cycle.isGathering).toBe(true);
+    expect(cycle.isCloudy).toBe(false);
+    expect(cycle.remainingMs).toBe(2000);
+
+    // After 2000ms gathering, enters cloudy
+    expect(cycle.advance(2000)).toBe(true);
+    expect(cycle.mode).toBe('cloudy');
     expect(cycle.isCloudy).toBe(true);
     expect(cycle.remainingMs).toBe(5000);
 
-    expect(cycle.advance(5000)).toBe(true);
+    // Thunder God Sky-Seal Mandate overrides cloudy into locked_clear
+    cycle.forceClear(3000);
+    expect(cycle.isLockedClear).toBe(true);
     expect(cycle.isCloudy).toBe(false);
+    expect(cycle.advance(3000)).toBe(true);
+    expect(cycle.isLockedClear).toBe(false);
+    expect(cycle.mode).toBe('clear');
   });
 });
 
@@ -55,13 +74,20 @@ describe('GameState Seal Blessings', () => {
 });
 
 describe('llmService JSON parsing & offline fallback', () => {
-  it('parses fenced and prose-wrapped persuasion JSON cleanly', () => {
-    const raw = `Here is the JSON:\n\`\`\`json\n{"boss_reply":"You speak truth.","persuasion_score":85,"convinced":true}\n\`\`\``;
-    const parsed = parsePersuasionJson(raw, 40);
-    expect(parsed).toEqual({
+  it('parses fenced and prose-wrapped persuasion JSON cleanly with boss threshold', () => {
+    const raw = `Here is the JSON:\n\`\`\`json\n{"boss_reply":"You speak truth.","persuasion_score":65,"convinced":false}\n\`\`\``;
+    const parsedL1 = parsePersuasionJson(raw, 40, getLevelMeta('1-1').boss.persuasionThreshold);
+    expect(parsedL1).toEqual({
       boss_reply: 'You speak truth.',
-      persuasion_score: 85,
+      persuasion_score: 65,
       convinced: true,
+    });
+
+    const parsedL4 = parsePersuasionJson(raw, 40, getLevelMeta('1-4').boss.persuasionThreshold);
+    expect(parsedL4).toEqual({
+      boss_reply: 'You speak truth.',
+      persuasion_score: 65,
+      convinced: false,
     });
   });
 
@@ -69,7 +95,7 @@ describe('llmService JSON parsing & offline fallback', () => {
     expect(parsePersuasionJson('not json at all', 20)).toBeNull();
   });
 
-  it('penalizes flattery for Thunderlord and rewards survival strategy', () => {
+  it('penalizes flattery for Thunderlord and rewards survival strategy (threshold 70)', () => {
     const boss = getLevelMeta('1-2').boss;
     const flattery = evaluateOfflinePersuasion({
       boss,
@@ -92,11 +118,11 @@ describe('llmService JSON parsing & offline fallback', () => {
       maxTurns: 5,
       sealsYielded: ['stormguard'],
     });
-    expect(strategy.persuasion_score).toBeGreaterThanOrEqual(CONVINCE_THRESHOLD);
+    expect(strategy.persuasion_score).toBeGreaterThanOrEqual(boss.persuasionThreshold);
     expect(strategy.convinced).toBe(true);
   });
 
-  it('penalizes threats for Stormlord and rewards honor/freedom arguments', () => {
+  it('penalizes threats for Stormlord and rewards honor/freedom arguments (threshold 75)', () => {
     const boss = getLevelMeta('1-3').boss;
     const threat = evaluateOfflinePersuasion({
       boss,
@@ -112,17 +138,17 @@ describe('llmService JSON parsing & offline fallback', () => {
     const honor = evaluateOfflinePersuasion({
       boss,
       history: [],
-      playerMessage: 'True warrior honor serves freedom and the people, not tyranny.',
+      playerMessage: 'True warrior honor serves freedom and living life, not tyranny.',
       currentScore: 40,
       turnNumber: 2,
       maxTurns: 5,
       sealsYielded: ['stormguard', 'thunderlord'],
     });
-    expect(honor.persuasion_score).toBeGreaterThanOrEqual(CONVINCE_THRESHOLD);
+    expect(honor.persuasion_score).toBeGreaterThanOrEqual(boss.persuasionThreshold);
     expect(honor.convinced).toBe(true);
   });
 
-  it('reacts to yielded subordinates in Thunder God philosophical debate', () => {
+  it('reacts to yielded subordinates in Thunder God philosophical debate (threshold 85)', () => {
     const boss = getLevelMeta('1-4').boss;
     const result = evaluateOfflinePersuasion({
       boss,
@@ -134,7 +160,7 @@ describe('llmService JSON parsing & offline fallback', () => {
       maxTurns: 5,
       sealsYielded: ['stormguard', 'thunderlord', 'stormlord'],
     });
-    expect(result.persuasion_score).toBeGreaterThanOrEqual(CONVINCE_THRESHOLD);
+    expect(result.persuasion_score).toBeGreaterThanOrEqual(boss.persuasionThreshold);
     expect(result.convinced).toBe(true);
     expect(result.source).toBe('offline');
   });

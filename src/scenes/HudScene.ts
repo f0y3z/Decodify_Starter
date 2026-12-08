@@ -17,9 +17,10 @@ interface SkillSlotUI {
 }
 
 /**
- * Heads-up display, running as a parallel scene above GameScene.
- * Renders Thunder Monkey's dynamic HP bar, Power Flash meter, Weather status,
- * skill cooldown slots, Sky-Seal pips, and active Boss HP bar.
+ * v2 Heads-up display:
+ * - Top bar (`0..58px`) with dynamic HP bar, Power Flash bar, Weather Badge, Seals, Score
+ * - Top Subtitle / Toast Zone (`64..96px`) directly beneath HUD bar
+ * - Compact Bottom Skill Bar (`y = 516px`) + Boss HP Bar on bottom-right so playfield stays open
  */
 export class HudScene extends Phaser.Scene {
   private hpBg!: Phaser.GameObjects.Rectangle;
@@ -64,14 +65,14 @@ export class HudScene extends Phaser.Scene {
 
     // Top HUD Backdrop
     this.add
-      .rectangle(0, 0, GAME.WIDTH, 60, 0x09101d, 0.72)
+      .rectangle(0, 0, GAME.WIDTH, 58, 0x09101d, 0.78)
       .setOrigin(0)
       .setScrollFactor(0)
       .setDepth(DEPTH.hud - 1);
 
-    // HP Bar (width scales with maxHp blessings!)
+    // HP Bar
     this.add
-      .text(14, 12, 'HP', {
+      .text(14, 11, 'HP', {
         fontFamily: GAME.MONO,
         fontSize: '12px',
         fontStyle: 'bold',
@@ -80,16 +81,16 @@ export class HudScene extends Phaser.Scene {
       .setDepth(DEPTH.hud);
 
     this.hpBg = this.add
-      .rectangle(40, 12, gameState.maxHp, 14, 0x1e293b)
+      .rectangle(40, 11, gameState.maxHp, 14, 0x1e293b)
       .setOrigin(0)
       .setStrokeStyle(1, 0x475569)
       .setDepth(DEPTH.hud);
     this.hpFill = this.add
-      .rectangle(41, 13, gameState.maxHp - 2, 12, 0xef4444)
+      .rectangle(41, 12, gameState.maxHp - 2, 12, 0x22c55e)
       .setOrigin(0)
       .setDepth(DEPTH.hud);
     this.hpText = this.add
-      .text(46, 19, '', {
+      .text(46, 18, '', {
         fontFamily: GAME.MONO,
         fontSize: '11px',
         color: '#ffffff',
@@ -98,18 +99,18 @@ export class HudScene extends Phaser.Scene {
       .setDepth(DEPTH.hud + 1);
 
     // Power Flash Bar
-    this.add.image(24, 42, TEX.coin).setScale(0.75).setDepth(DEPTH.hud);
+    this.add.image(24, 41, TEX.coin).setScale(0.75).setDepth(DEPTH.hud);
     this.powerBg = this.add
-      .rectangle(40, 35, 110, 14, 0x1e293b)
+      .rectangle(40, 34, 110, 14, 0x1e293b)
       .setOrigin(0)
       .setStrokeStyle(1, 0x475569)
       .setDepth(DEPTH.hud);
     this.powerFill = this.add
-      .rectangle(41, 36, 108, 12, 0x38bdf8)
+      .rectangle(41, 35, 108, 12, 0x38bdf8)
       .setOrigin(0)
       .setDepth(DEPTH.hud);
     this.powerText = this.add
-      .text(158, 42, '', {
+      .text(158, 41, '', {
         fontFamily: GAME.MONO,
         fontSize: '12px',
         color: '#bae6fd',
@@ -121,7 +122,7 @@ export class HudScene extends Phaser.Scene {
     this.add
       .text(GAME.WIDTH / 2, 16, `${level?.id ?? ''} ${level?.name ?? meta.title}`, {
         fontFamily: GAME.FONT,
-        fontSize: '16px',
+        fontSize: '15px',
         fontStyle: 'bold',
         color: '#ffffff',
       })
@@ -129,7 +130,7 @@ export class HudScene extends Phaser.Scene {
       .setDepth(DEPTH.hud);
 
     this.sealsText = this.add
-      .text(GAME.WIDTH / 2, 38, '', {
+      .text(GAME.WIDTH / 2, 37, '', {
         fontFamily: GAME.MONO,
         fontSize: '11px',
         color: '#fde047',
@@ -137,37 +138,37 @@ export class HudScene extends Phaser.Scene {
       .setOrigin(0.5)
       .setDepth(DEPTH.hud);
 
-    // Weather Pill (top right-center)
+    // Bold Weather Badge (top right-center)
     this.weatherBg = this.add
-      .rectangle(GAME.WIDTH - 220, 30, 146, 36, 0x1e293b, 0.92)
+      .rectangle(GAME.WIDTH - 224, 29, 204, 38, 0x1e293b, 0.94)
       .setStrokeStyle(1.5, 0x64748b)
       .setDepth(DEPTH.hud);
     this.weatherText = this.add
-      .text(GAME.WIDTH - 220, 24, 'CLEAR', {
+      .text(GAME.WIDTH - 224, 22, '☀ CLEAR SKY', {
         fontFamily: GAME.MONO,
-        fontSize: '12px',
+        fontSize: '11px',
         fontStyle: 'bold',
         color: '#fde68a',
       })
       .setOrigin(0.5)
       .setDepth(DEPTH.hud + 1);
     this.weatherBar = this.add
-      .rectangle(GAME.WIDTH - 285, 40, 130, 4, 0xfbbf24)
+      .rectangle(GAME.WIDTH - 318, 39, 188, 4, 0xfbbf24)
       .setOrigin(0, 0.5)
       .setDepth(DEPTH.hud + 1);
 
     // Score & Pause button
     this.scoreText = this.add
-      .text(GAME.WIDTH - 52, 22, '', {
+      .text(GAME.WIDTH - 48, 29, '', {
         fontFamily: GAME.MONO,
-        fontSize: '12px',
+        fontSize: '11px',
         color: '#dbe7ff',
       })
       .setOrigin(1, 0.5)
       .setDepth(DEPTH.hud);
 
     this.add
-      .text(GAME.WIDTH - 24, 28, '❚❚', {
+      .text(GAME.WIDTH - 22, 29, '❚❚', {
         fontFamily: GAME.MONO,
         fontSize: '16px',
         color: '#ffffff',
@@ -177,36 +178,36 @@ export class HudScene extends Phaser.Scene {
       .setInteractive({ useHandCursor: true })
       .on('pointerdown', () => this.pauseGame());
 
-    // Bottom Skill Bar
-    this.skillSlots = {
-      hammer: this.createSkillSlot(115, GAME.HEIGHT - 26, '[J] Hammer', '1⚡', () =>
-        input.queueSkill('hammer'),
-      ),
-      thunder: this.createSkillSlot(285, GAME.HEIGHT - 26, '[K] Thunder', '3⚡', () =>
-        input.queueSkill('thunder'),
-      ),
-      ultimate: this.createSkillSlot(465, GAME.HEIGHT - 26, '[L] Sky Ult', 'CLOUDY', () =>
-        input.queueSkill('ultimate'),
-      ),
-    };
-
-    // Boss HP Bar (hidden until boss awakens)
-    this.createBossBar();
-
-    // Toast banner
+    // Top Subtitle / Toast Pill Zone (y = 66..94px directly beneath top HUD!)
     this.toast = this.add
-      .text(GAME.WIDTH / 2, GAME.HEIGHT - 78, '', {
+      .text(GAME.WIDTH / 2, 78, '', {
         fontFamily: GAME.FONT,
-        fontSize: '15px',
-        color: '#ffffff',
-        backgroundColor: '#0b1220dd',
-        padding: { x: 14, y: 8 },
+        fontSize: '13px',
+        color: '#f8fafc',
+        backgroundColor: '#09101de6',
+        padding: { x: 16, y: 6 },
         align: 'center',
-        wordWrap: { width: 640 },
+        wordWrap: { width: 720 },
       })
       .setOrigin(0.5)
       .setDepth(DEPTH.hud + 5)
       .setAlpha(0);
+
+    // Bottom Skill Bar (compact left)
+    this.skillSlots = {
+      hammer: this.createSkillSlot(92, GAME.HEIGHT - 22, '[J] Hammer', '1⚡', () =>
+        input.queueSkill('hammer'),
+      ),
+      thunder: this.createSkillSlot(252, GAME.HEIGHT - 22, '[K] Thunder', '3⚡', () =>
+        input.queueSkill('thunder'),
+      ),
+      ultimate: this.createSkillSlot(418, GAME.HEIGHT - 22, '[L] Sky Ult', 'CLOUDY', () =>
+        input.queueSkill('ultimate'),
+      ),
+    };
+
+    // Boss HP Bar (compact bottom-right so playfield stays completely open)
+    this.createBossBar();
 
     this.refreshStats();
 
@@ -218,16 +219,14 @@ export class HudScene extends Phaser.Scene {
       bus.on('weather:changed', (payload) => this.updateWeather(payload)),
       bus.on('skills:changed', (payload) => this.updateSkills(payload)),
       bus.on('boss:spawned', ({ name, rank, hp, maxHp }) => this.showBossBar(name, rank, hp, maxHp)),
-      bus.on('boss:hp', ({ hp, maxHp, stunned }) => this.updateBossBar(hp, maxHp, stunned)),
+      bus.on('boss:hp', ({ hp, maxHp, stunned, shielded }) =>
+        this.updateBossBar(hp, maxHp, stunned, shielded),
+      ),
       bus.on('boss:defeated', () => this.bossContainer.setVisible(false)),
       bus.on('toast', ({ text }) => {
         if (text) this.showToast(text);
       }),
     );
-
-    if (level?.hint) {
-      this.time.delayedCall(350, () => this.showToast(level.hint ?? ''));
-    }
 
     if (typeof window !== 'undefined' && window.matchMedia?.('(pointer: coarse)').matches) {
       this.touch = new TouchControls(this);
@@ -249,16 +248,16 @@ export class HudScene extends Phaser.Scene {
     onClick: () => void,
   ): SkillSlotUI {
     const bg = this.add
-      .rectangle(x, y, 156, 34, 0x0f172a, 0.86)
+      .rectangle(x, y, 150, 30, 0x0f172a, 0.88)
       .setStrokeStyle(1.5, 0x38bdf8, 0.65)
       .setDepth(DEPTH.hud)
       .setInteractive({ useHandCursor: true })
       .on('pointerdown', onClick);
 
     const label = this.add
-      .text(x - 68, y, title, {
+      .text(x - 66, y, title, {
         fontFamily: GAME.MONO,
-        fontSize: '12px',
+        fontSize: '11px',
         fontStyle: 'bold',
         color: '#f8fafc',
       })
@@ -266,9 +265,9 @@ export class HudScene extends Phaser.Scene {
       .setDepth(DEPTH.hud + 1);
 
     const status = this.add
-      .text(x + 68, y, costLabel, {
+      .text(x + 66, y, costLabel, {
         fontFamily: GAME.MONO,
-        fontSize: '11px',
+        fontSize: '10px',
         color: '#38bdf8',
       })
       .setOrigin(1, 0.5)
@@ -278,26 +277,29 @@ export class HudScene extends Phaser.Scene {
   }
 
   private createBossBar(): void {
+    const cx = GAME.WIDTH - 222;
+    const cy = GAME.HEIGHT - 22;
+
     const panel = this.add
-      .rectangle(GAME.WIDTH / 2, 82, 420, 34, 0x0f172a, 0.86)
-      .setStrokeStyle(1.5, 0xf43f5e, 0.8);
+      .rectangle(cx, cy, 412, 32, 0x0f172a, 0.9)
+      .setStrokeStyle(1.5, 0xf43f5e, 0.85);
     this.bossNameText = this.add
-      .text(GAME.WIDTH / 2 - 200, 72, 'BOSS', {
+      .text(cx - 196, cy - 8, 'BOSS', {
         fontFamily: GAME.FONT,
-        fontSize: '12px',
+        fontSize: '11px',
         fontStyle: 'bold',
         color: '#fecdd3',
       })
       .setOrigin(0, 0.5);
 
-    const barBg = this.add.rectangle(GAME.WIDTH / 2 - 200, 88, 400, 10, 0x1e293b).setOrigin(0, 0.5);
+    const barBg = this.add.rectangle(cx - 196, cy + 7, 392, 8, 0x1e293b).setOrigin(0, 0.5);
     this.bossHpFill = this.add
-      .rectangle(GAME.WIDTH / 2 - 199, 88, 398, 8, 0xf43f5e)
+      .rectangle(cx - 195, cy + 7, 390, 6, 0xf43f5e)
       .setOrigin(0, 0.5);
     this.bossHpText = this.add
-      .text(GAME.WIDTH / 2 + 200, 72, '', {
+      .text(cx + 196, cy - 8, '', {
         fontFamily: GAME.MONO,
-        fontSize: '11px',
+        fontSize: '10px',
         color: '#fda4af',
       })
       .setOrigin(1, 0.5);
@@ -310,26 +312,32 @@ export class HudScene extends Phaser.Scene {
 
   private showBossBar(name: string, rank: string, hp: number, maxHp: number): void {
     this.bossNameText.setText(`${name.toUpperCase()} — ${rank}`);
-    this.updateBossBar(hp, maxHp, false);
+    this.updateBossBar(hp, maxHp, false, false);
     this.bossContainer.setVisible(true);
   }
 
-  private updateBossBar(hp: number, maxHp: number, stunned: boolean): void {
+  private updateBossBar(
+    hp: number,
+    maxHp: number,
+    stunned: boolean,
+    shielded = false,
+  ): void {
     const ratio = maxHp > 0 ? Math.max(0, Math.min(1, hp / maxHp)) : 0;
-    this.bossHpFill.setSize(Math.max(0, 398 * ratio), 8);
-    this.bossHpFill.setFillStyle(stunned ? 0x38bdf8 : 0xf43f5e);
-    this.bossHpText.setText(stunned ? `STUNNED • ${hp}/${maxHp}` : `${hp}/${maxHp}`);
+    this.bossHpFill.setSize(Math.max(0, 390 * ratio), 6);
+    this.bossHpFill.setFillStyle(stunned ? 0x38bdf8 : shielded ? 0xf59e0b : 0xf43f5e);
+    const status = stunned ? 'STUNNED • ' : shielded ? 'SHIELDED • ' : '';
+    this.bossHpText.setText(`${status}${hp}/${maxHp}`);
   }
 
   private refreshStats(): void {
-    const barWidth = Math.min(240, Math.max(96, gameState.maxHp));
+    const barWidth = Math.min(230, Math.max(96, gameState.maxHp));
     this.hpBg.setSize(barWidth, 14);
     const hpRatio = gameState.maxHp > 0 ? Math.max(0, gameState.hp / gameState.maxHp) : 0;
     this.hpFill.setSize(Math.max(0, (barWidth - 2) * hpRatio), 12);
     this.hpFill.setFillStyle(hpRatio > 0.35 ? 0x22c55e : 0xef4444);
     this.hpText.setText(`${gameState.hp}/${gameState.maxHp}`);
 
-    const powerWidth = Math.min(180, 80 + gameState.maxPower * 3);
+    const powerWidth = Math.min(165, 80 + gameState.maxPower * 3);
     this.powerBg.setSize(powerWidth, 14);
     const powerRatio =
       gameState.maxPower > 0 ? Math.max(0, gameState.power / gameState.maxPower) : 0;
@@ -339,25 +347,59 @@ export class HudScene extends Phaser.Scene {
       `⚡${gameState.power}/${gameState.maxPower} (+${gameState.powerPerKill}/kill)`,
     );
 
-    const totalSeals = 4;
     const held = gameState.sealsYielded.length;
-    const pips = '◆'.repeat(held) + '◇'.repeat(Math.max(0, totalSeals - held));
+    const pips = '◆'.repeat(held) + '◇'.repeat(Math.max(0, 4 - held));
     this.sealsText.setText(`SKY-SEALS ${pips} (${held}/4)`);
 
-    this.scoreText.setText(`SCORE ${gameState.score}`);
+    this.scoreText.setText(`PTS ${gameState.score}`);
   }
 
-  private updateWeather(payload: { mode: WeatherMode; remainingMs: number; totalMs: number }): void {
-    const isCloudy = payload.mode === 'cloudy';
+  private updateWeather(payload: {
+    mode: WeatherMode;
+    remainingMs: number;
+    totalMs: number;
+    lockedByBoss?: boolean;
+  }): void {
     const secs = (payload.remainingMs / 1000).toFixed(1);
-    const ratio = payload.totalMs > 0 ? Math.max(0, Math.min(1, payload.remainingMs / payload.totalMs)) : 0;
+    const ratio =
+      payload.totalMs > 0 ? Math.max(0, Math.min(1, payload.remainingMs / payload.totalMs)) : 0;
 
-    this.weatherBg.setFillStyle(isCloudy ? 0x0c4a6e : 0x1e293b, 0.94);
-    this.weatherBg.setStrokeStyle(1.5, isCloudy ? 0x38bdf8 : 0xfbbf24);
-    this.weatherText.setText(isCloudy ? `⛈ CLOUDY ${secs}s` : `☀ CLEAR ${secs}s`);
-    this.weatherText.setColor(isCloudy ? '#7dd3fc' : '#fde68a');
-    this.weatherBar.setSize(130 * ratio, 4);
-    this.weatherBar.setFillStyle(isCloudy ? 0x38bdf8 : 0xfbbf24);
+    if (payload.mode === 'locked_clear' || payload.lockedByBoss) {
+      this.weatherBg.setFillStyle(0x450a0a, 0.94);
+      this.weatherBg.setStrokeStyle(1.5, 0xf87171);
+      this.weatherText.setText(`🔒 SEAL LOCKED CLEAR ${secs}s`);
+      this.weatherText.setColor('#fecaca');
+      this.weatherBar.setSize(188 * ratio, 4);
+      this.weatherBar.setFillStyle(0xf87171);
+      return;
+    }
+
+    if (payload.mode === 'cloudy') {
+      this.weatherBg.setFillStyle(0x0c4a6e, 0.96);
+      this.weatherBg.setStrokeStyle(2, 0x38bdf8);
+      this.weatherText.setText(`☁ CLOUDY — ULT READY ${secs}s`);
+      this.weatherText.setColor('#7dd3fc');
+      this.weatherBar.setSize(188 * ratio, 4);
+      this.weatherBar.setFillStyle(0x38bdf8);
+      return;
+    }
+
+    if (payload.mode === 'gathering') {
+      this.weatherBg.setFillStyle(0x1e293b, 0.94);
+      this.weatherBg.setStrokeStyle(1.5, 0x7dd3fc);
+      this.weatherText.setText(`☁ GATHERING CLOUDS ${secs}s`);
+      this.weatherText.setColor('#bae6fd');
+      this.weatherBar.setSize(188 * ratio, 4);
+      this.weatherBar.setFillStyle(0x7dd3fc);
+      return;
+    }
+
+    this.weatherBg.setFillStyle(0x1e293b, 0.92);
+    this.weatherBg.setStrokeStyle(1.5, 0xfbbf24);
+    this.weatherText.setText(`☀ CLEAR SKY ${secs}s`);
+    this.weatherText.setColor('#fde68a');
+    this.weatherBar.setSize(188 * ratio, 4);
+    this.weatherBar.setFillStyle(0xfbbf24);
   }
 
   private updateSkills(payload: {
@@ -366,6 +408,7 @@ export class HudScene extends Phaser.Scene {
     ultimateCooldownMs: number;
     power: number;
     isCloudy: boolean;
+    lockedByBoss?: boolean;
   }): void {
     this.styleSkill(
       this.skillSlots.hammer,
@@ -383,10 +426,10 @@ export class HudScene extends Phaser.Scene {
     );
     this.styleSkill(
       this.skillSlots.ultimate,
-      payload.isCloudy,
+      payload.isCloudy && !payload.lockedByBoss,
       payload.ultimateCooldownMs,
       SKILL_COOLDOWNS_MS.ultimate,
-      payload.isCloudy ? 'READY!' : 'NEED ⛈',
+      payload.lockedByBoss ? 'LOCKED' : payload.isCloudy ? 'READY!' : 'NEED ☁',
     );
   }
 
@@ -418,10 +461,10 @@ export class HudScene extends Phaser.Scene {
     this.tweens.add({
       targets: this.toast,
       alpha: 1,
-      duration: 180,
+      duration: 160,
       onComplete: () => {
-        this.time.delayedCall(3800, () => {
-          this.tweens.add({ targets: this.toast, alpha: 0, duration: 400 });
+        this.time.delayedCall(3400, () => {
+          this.tweens.add({ targets: this.toast, alpha: 0, duration: 350 });
         });
       },
     });

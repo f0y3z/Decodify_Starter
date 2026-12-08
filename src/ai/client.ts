@@ -1,22 +1,23 @@
 /**
- * Optional reference client for FreeLLMAPI or any OpenAI-compatible `/v1` gateway.
+ * AI client supporting:
+ * 1. Google Gemini REST API (`VITE_GEMINI_API_KEY` + `VITE_GEMINI_MODEL`, default `gemini-2.5-flash`)
+ * 2. Any OpenAI-compatible `/v1` endpoint (`VITE_AI_BASE_URL`, `VITE_AI_API_KEY`, `VITE_AI_MODEL`)
  *
- * The default target is FreeLLMAPI (https://freellmapi.co) at
- * `http://localhost:3001/v1`, or any OpenAI-compatible endpoint set via
- * `.env.local`. Nothing imports this module by default, so the starter stays
- * fully offline unless you wire it in.
- *
- * Rules for the optional AI track (see docs/AI.md):
- *   1. read the endpoint and key from env, never hardcode them;
- *   2. always keep a non-AI fallback;
- *   3. never await a model call inside the game loop.
+ * Returns `null` on any failure (missing key, offline, timeout, HTTP error, empty reply)
+ * so callers always fall back cleanly to deterministic offline logic.
  */
 
 const DEFAULT_BASE_URL = '/llm/v1';
 const DEFAULT_MODEL = 'auto';
+const DEFAULT_GEMINI_MODEL = 'gemini-2.5-flash';
 const REQUEST_TIMEOUT_MS = 25_000;
 
+export type AiProvider = 'gemini' | 'openai-compatible' | 'offline';
+
 export interface AiConfig {
+  provider: AiProvider;
+  geminiApiKey: string;
+  geminiModel: string;
   baseUrl: string;
   apiKey: string;
   model: string;
@@ -28,26 +29,180 @@ export interface AskOptions {
   temperature?: number;
 }
 
-interface ChatMessage {
+export interface ChatMessage {
   role: 'system' | 'user' | 'assistant';
   content: string;
 }
 
-interface ChatCompletion {
+export interface ChatOptions {
+  temperature?: number;
+  timeoutMs?: number;
+  jsonMode?: boolean;
+}
+
+interface OpenAiCompletion {
+  offline?: boolean;
   choices?: Array<{ message?: { content?: string } }>;
+}
+
+interface GeminiResponse {
+  candidates?: Array<{
+    content?: {
+      parts?: Array<{ text?: string }>;
+    };
+  }>;
 }
 
 function env(key: string): string | undefined {
   const value: unknown = import.meta.env?.[key];
-  return typeof value === 'string' && value.length > 0 ? value : undefined;
+  return typeof value === 'string' && value.trim().length > 0 ? value.trim() : undefined;
 }
 
 export function aiConfig(): AiConfig {
+  const geminiKeyDirect = env('VITE_GEMINI_API_KEY');
+  const aiKey = env('VITE_AI_API_KEY') ?? '';
+  const baseUrl = env('VITE_AI_BASE_URL') ?? DEFAULT_BASE_URL;
+  const rawModel = env('VITE_AI_MODEL') ?? DEFAULT_MODEL;
+  const geminiModel =
+    env('VITE_GEMINI_MODEL') ??
+    (rawModel !== 'auto' && rawModel.startsWith('gemini') ? rawModel : DEFAULT_GEMINI_MODEL);
+
+  // Detect Gemini API key either via VITE_GEMINI_API_KEY or AIza... key in VITE_AI_API_KEY
+  const geminiApiKey =
+    geminiKeyDirect ?? (aiKey.startsWith('AIza') ? aiKey : '');
+
+  const isProdDefaultProxy =
+    typeof import.meta !== 'undefined' &&
+    Boolean(import.meta.env?.PROD) &&
+    baseUrl === DEFAULT_BASE_URL &&
+    !env('VITE_AI_BASE_URL');
+
+  let provider: AiProvider = 'offline';
+  if (geminiApiKey) {
+    provider = 'gemini';
+  } else if (!isProdDefaultProxy && (env('VITE_AI_BASE_URL') || aiKey || baseUrl === DEFAULT_BASE_URL)) {
+    provider = 'openai-compatible';
+  }
+
   return {
-    baseUrl: env('VITE_AI_BASE_URL') ?? DEFAULT_BASE_URL,
-    apiKey: env('VITE_AI_API_KEY') ?? '',
-    model: env('VITE_AI_MODEL') ?? DEFAULT_MODEL,
+    provider,
+    geminiApiKey,
+    geminiModel,
+    baseUrl,
+    apiKey: aiKey,
+    model: rawModel,
   };
+}
+
+async function callGeminiChat(
+  cfg: AiConfig,
+  messages: ChatMessage[],
+  options: ChatOptions,
+  signal: AbortSignal,
+): Promise<string | null> {
+  const systemParts = messages
+    .filter((m) => m.role === 'system')
+    .map((m) => ({ text: m.content }));
+
+  const contents = messages
+    .filter((m) => m.role !== 'system')
+    .map((m) => ({
+      role: m.role === 'assistant' ? 'model' : 'user',
+      parts: [{ text: m.content }],
+    }));
+
+  const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(
+    cfg.geminiModel,
+  )}:generateContent?key=${encodeURIComponent(cfg.geminiApiKey)}`;
+
+  const body: Record<string, unknown> = {
+    contents,
+    generationConfig: {
+      temperature: options.temperature ?? 0.65,
+      ...(options.jsonMode ? { responseMimeType: 'application/json' } : {}),
+    },
+  };
+
+  if (systemParts.length > 0) {
+    body.systemInstruction = { parts: systemParts };
+  }
+
+  const response = await fetch(endpoint, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(body),
+    signal,
+  });
+
+  if (!response.ok) return null;
+
+  const data = (await response.json()) as GeminiResponse;
+  const text = data.candidates?.[0]?.content?.parts
+    ?.map((p) => p.text ?? '')
+    .join('')
+    .trim();
+
+  return text ? text : null;
+}
+
+async function callOpenAiCompatibleChat(
+  cfg: AiConfig,
+  messages: ChatMessage[],
+  options: ChatOptions,
+  signal: AbortSignal,
+): Promise<string | null> {
+  const response = await fetch(`${cfg.baseUrl.replace(/\/+$/, '')}/chat/completions`, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      ...(cfg.apiKey ? { Authorization: `Bearer ${cfg.apiKey}` } : {}),
+    },
+    body: JSON.stringify({
+      model: cfg.model,
+      messages,
+      temperature: options.temperature ?? 0.7,
+    }),
+    signal,
+  });
+
+  if (!response.ok) return null;
+
+  const data = (await response.json()) as OpenAiCompletion;
+  if (data.offline) return null;
+  const text = data.choices?.[0]?.message?.content;
+  return typeof text === 'string' && text.trim() !== '' ? text.trim() : null;
+}
+
+/**
+ * Send a multi-turn chat conversation to Gemini (if `VITE_GEMINI_API_KEY` is set)
+ * or the configured OpenAI-compatible gateway.
+ * Returns `null` on any failure so callers fall back cleanly to offline evaluation.
+ */
+export async function askChat(
+  messages: ChatMessage[],
+  options: ChatOptions = {},
+): Promise<string | null> {
+  const cfg = aiConfig();
+  if (cfg.provider === 'offline') {
+    return null;
+  }
+
+  const controller = new AbortController();
+  const timeout = setTimeout(
+    () => controller.abort(),
+    options.timeoutMs ?? REQUEST_TIMEOUT_MS,
+  );
+
+  try {
+    if (cfg.provider === 'gemini') {
+      return await callGeminiChat(cfg, messages, options, controller.signal);
+    }
+    return await callOpenAiCompatibleChat(cfg, messages, options, controller.signal);
+  } catch {
+    return null;
+  } finally {
+    clearTimeout(timeout);
+  }
 }
 
 /**
@@ -55,39 +210,11 @@ export function aiConfig(): AiConfig {
  * CORS, timeout, bad status, empty reply) so callers can fall back silently.
  */
 export async function ask(prompt: string, options: AskOptions = {}): Promise<string | null> {
-  const { baseUrl, apiKey, model } = aiConfig();
-  const controller = new AbortController();
-  const timeout = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
-
   const messages: ChatMessage[] = [];
   if (options.system) messages.push({ role: 'system', content: options.system });
   messages.push({ role: 'user', content: prompt });
 
-  try {
-    const response = await fetch(`${baseUrl.replace(/\/+$/, '')}/chat/completions`, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        ...(apiKey ? { Authorization: `Bearer ${apiKey}` } : {}),
-      },
-      body: JSON.stringify({
-        model,
-        messages,
-        temperature: options.temperature ?? 0.7,
-      }),
-      signal: controller.signal,
-    });
-
-    if (!response.ok) return null;
-
-    const data = (await response.json()) as ChatCompletion;
-    const text = data.choices?.[0]?.message?.content;
-    return typeof text === 'string' && text.trim() !== '' ? text.trim() : null;
-  } catch {
-    return null;
-  } finally {
-    clearTimeout(timeout);
-  }
+  return askChat(messages, { temperature: options.temperature });
 }
 
 /**

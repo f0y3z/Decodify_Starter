@@ -1,8 +1,9 @@
+import { TEX } from '@/core/textures';
 import type { LevelMetaConfig } from '@/types';
 
 /**
- * Data-driven configuration for all 4 Sky-Seal levels, weather cycles,
- * boss wave spawners, LLM persuasion prompts, and Seal Blessing rewards.
+ * Data-driven v2 configuration for all 4 Sky-Seal stages, lore briefings,
+ * arena lock thresholds, biome minions, personalized boss powers, and critical LLM thresholds.
  */
 export const LEVEL_META: Record<string, LevelMetaConfig> = {
   '1-1': {
@@ -10,9 +11,13 @@ export const LEVEL_META: Record<string, LevelMetaConfig> = {
     stageNumber: 1,
     title: 'Outer Cloud Gate',
     subtitle: 'First Sky-Seal • Guarded by Stormguard',
+    loreBriefing:
+      'High above the windless valleys, the Nimbus Dominion chains the clouds behind four Sky-Seals. Stormguard—an aging gatekeeper armed with a tower shield and storm-halberd—guards the Outer Viaducts while higher commanders leave him with no reinforcements.',
+    arenaStartTile: 56,
     weather: {
-      clearMs: 9000,
-      cloudyMs: 9000, // 50% Cloudy uptime
+      clearMs: 8500,
+      cloudyMs: 8500,
+      gatheringMs: 2000,
       startMode: 'cloudy',
     },
     pickupDensity: 'generous',
@@ -21,45 +26,46 @@ export const LEVEL_META: Record<string, LevelMetaConfig> = {
       name: 'Stormguard',
       rank: 'Guardian of the Outer Gate',
       subordinateTo: 'Thunderlord',
-      texture: 'boss-stormguard',
-      maxHp: 130,
-      speed: 78,
-      attackCooldownMs: 2600,
+      texture: TEX.bossStormguard,
+      minionType: 'enemy.sentry',
+      maxHp: 145,
+      speed: 74,
+      attackCooldownMs: 2800,
       summonIntervalMs: 6500,
       minionsPerWave: 1,
       maxActiveMinions: 3,
+      persuasionThreshold: 60,
       persuasionTheme: 'Duty vs. Dignity',
-      persuasionHint: 'Expose that Thunderlord and the Dominion treat him as a disposable pawn.',
+      persuasionHint: 'Expose that Thunderlord treats him as an expendable pawn (Threshold: 60%).',
+      signatureAttackName: 'Tectonic Shield Charge & Phalanx Guard',
       openingLine:
-        'Halt, rogue monkey! I swore an oath to hold the Outer Gate for General Thunderlord. Brute force cannot open this Sky-Seal!',
-      systemPrompt: `You are Stormguard, Guardian of the Outer Cloud Gate in The Nimbus Dominion, answering to General Thunderlord.
-You have just been defeated in battle by the Thunder Monkey, yet your Sky-Seal remains bound to your conviction.
-Personality: Loyal, weary, proud of your duty, secretly resentful that higher ranks never send reinforcements.
-Persuasion rule (Duty vs. Dignity):
-- You resist generic begging or vague threats.
-- You are deeply shaken if the player exposes that Thunderlord and the Dominion treat you as a disposable pawn/shield, or appeals to your dignity and self-worth.
-- Never yield on turn 1 unless the argument is exceptionally sharp; usually require persuasion_score >= 80 to set convinced=true.`,
+        'Halt, defiant ape! I swore an oath to hold the Outer Gate for General Thunderlord. Speak no empty lies—my shield obeys duty alone!',
+      systemPrompt: `You are Stormguard, the weathered stone-and-iron Guardian of the Outer Cloud Gate in The Nimbus Dominion, answering to General Thunderlord.
+You were defeated in combat, yet your Sky-Seal opens only if you willingly yield.
+Be SKEPTICAL, PROUD, and CRITICAL:
+- Reject vague begging, insults, or generic "let's be friends" pleas (lower or keep persuasion_score low).
+- Only raise persuasion_score meaningfully when the player exposes how General Thunderlord and higher ranks use you as an expendable pawn without support, or appeals directly to your dignity and true duty.
+- Threshold to set convinced=true is persuasion_score >= 60.`,
       quickPrompts: [
-        'Look around—Thunderlord left you here alone as a disposable pawn.',
-        'True duty protects the sky, not generals who sacrifice their own guards.',
-        'Stand down with dignity. You owe nothing to commanders who use you.',
+        'Look at the empty viaduct—Thunderlord left you here as an expendable pawn.',
+        'True duty protects the living sky, not a general who treats his guards as shields.',
+        'Claim your dignity and step aside; you owe nothing to commanders who abandon you.',
       ],
       positiveKeywords: [
         'pawn',
+        'expendable',
         'disposable',
         'used',
         'abandon',
         'alone',
         'dignity',
-        'respect',
+        'duty',
         'thunderlord',
-        'sacrifice',
+        'reinforcement',
         'shield',
-        'worthy',
-        'mercy',
-        'free',
+        'respect',
       ],
-      negativeKeywords: ['weak', 'stupid', 'pathetic', 'beg', 'die'],
+      negativeKeywords: ['weak', 'stupid', 'pathetic', 'idiot', 'die', 'please'],
       sealName: 'Seal of the Outer Gale',
       reward: {
         label: '+25 Max HP (Larger Health Bar)',
@@ -74,38 +80,45 @@ Persuasion rule (Duty vs. Dignity):
     stageNumber: 2,
     title: 'Lightning Bastion',
     subtitle: 'Second Sky-Seal • Guarded by Thunderlord',
+    loreBriefing:
+      'Beneath the Bastion’s giant brass lightning rods, every drop of moisture and stormcloud has been siphoned away—turning the land into a sun-scorched golden desert. General Thunderlord stalks the canyon with dual conductor-blades, hoarding scarce Power Flash.',
+    arenaStartTile: 56,
     weather: {
-      clearMs: 14000,
-      cloudyMs: 6000, // Mostly Clear skies (~30% Cloudy)
+      clearMs: 13500,
+      cloudyMs: 6000,
+      gatheringMs: 2000,
       startMode: 'clear',
     },
     pickupDensity: 'scarce',
     boss: {
       id: 'thunderlord',
       name: 'Thunderlord',
-      rank: 'General of the Bastion',
+      rank: 'General of the Lightning Bastion',
       subordinateTo: 'Stormlord',
-      texture: 'boss-thunderlord',
-      maxHp: 185,
+      texture: TEX.bossThunderlord,
+      minionType: 'enemy.conduit',
+      maxHp: 195,
       speed: 96,
-      attackCooldownMs: 2200,
-      summonIntervalMs: 6000,
+      attackCooldownMs: 2400,
+      summonIntervalMs: 6200,
       minionsPerWave: 2,
       maxActiveMinions: 4,
+      persuasionThreshold: 70,
       persuasionTheme: 'Strategy & Survival',
-      persuasionHint: 'Flattery fails! Prove Warlord Stormlord will punish his defeat mercilessly.',
+      persuasionHint: 'Flattery fails! Prove Warlord Stormlord will punish his defeat (Threshold: 70%).',
+      signatureAttackName: 'Copper Arc Volley & Pincer Deployment',
       openingLine:
-        'A lucky strike, monkey! I am General Thunderlord—master tactician of the Bastion. Watch your tongue; empty praise does not sway me.',
-      systemPrompt: `You are Thunderlord, General of the Lightning Bastion in The Nimbus Dominion, answering to Warlord Stormlord.
-You were just defeated in battle by the Thunder Monkey. Your Sky-Seal opens only if you willingly yield.
-Personality: Calculating, ambitious, paranoid about Stormlord's wrath.
-Persuasion rule (Strategy & Survival):
-- FLATTERY FAILS completely (praising your power or genius lowers persuasion_score!).
-- You are convinced when the player proves strategically that Stormlord will execute or punish you for this defeat, and that yielding is your smartest path to survival.`,
+        'A sharp ambush, monkey. I am General Thunderlord. Save your flattery for lesser soldiers—why should a pragmatist ever unbind this Seal?',
+      systemPrompt: `You are General Thunderlord, calculating commander of the arid Lightning Bastion, answering to Warlord Stormlord.
+You were defeated in battle, yet your Sky-Seal remains locked unless you willingly yield.
+Be SKEPTICAL, ARISTOCRATIC, and CRITICAL:
+- FLATTERY FAILS! Praising your power, genius, or title immediately offends your intellect and lowers persuasion_score.
+- You only yield when the player makes a cold, strategic argument proving that Warlord Stormlord punishes failed generals mercilessly and that yielding is the smartest path to survival.
+- Threshold to set convinced=true is persuasion_score >= 70.`,
       quickPrompts: [
-        'Stormlord does not forgive defeated generals—he will punish your failure.',
-        'Think strategically: yielding now saves your life from Stormlord’s wrath.',
-        'The Outer Gate already fell. Your superiors will blame and purge you next.',
+        'Stormlord never forgives failed generals—returning defeated means execution.',
+        'Think strategically: survival beats dying for a Warlord who will purge you.',
+        'Even Stormguard fell before you. Stormlord will blame you for the breach.',
       ],
       positiveKeywords: [
         'stormlord',
@@ -115,15 +128,13 @@ Persuasion rule (Strategy & Survival):
         'strategy',
         'strategic',
         'execute',
+        'purge',
         'blame',
         'wrath',
-        'defeat',
-        'mercy',
-        'purge',
-        'smart',
+        'pragmatic',
         'live',
       ],
-      negativeKeywords: ['great', 'mighty', 'brilliant', 'genius', 'handsome', 'best', 'flatter'],
+      negativeKeywords: ['great', 'mighty', 'brilliant', 'genius', 'best', 'handsome', 'powerful'],
       sealName: 'Seal of the Bastion Spark',
       reward: {
         label: '+30 Max HP  &  +3 Max Power',
@@ -138,9 +149,13 @@ Persuasion rule (Strategy & Survival):
     stageNumber: 3,
     title: 'Tempest Citadel',
     subtitle: 'Third Sky-Seal • Guarded by Stormlord',
+    loreBriefing:
+      'Suspended inside a roaring violet-grey hurricane, the obsidian Tempest Citadel shakes with relentless wind. Warlord Stormlord—scarred chieftain and right-hand to the Thunder God—wields a twin-headed storm-axe and despises cowardice or empty threats.',
+    arenaStartTile: 56,
     weather: {
-      clearMs: 18000,
-      cloudyMs: 7000, // Long clear stretches before sudden squalls
+      clearMs: 16500,
+      cloudyMs: 7000,
+      gatheringMs: 2000,
       startMode: 'clear',
     },
     pickupDensity: 'moderate',
@@ -149,26 +164,29 @@ Persuasion rule (Strategy & Survival):
       name: 'Stormlord',
       rank: 'Warlord & Right-Hand to Thunder God',
       subordinateTo: 'Thunder God',
-      texture: 'boss-stormlord',
-      maxHp: 245,
-      speed: 112,
-      attackCooldownMs: 1950,
-      summonIntervalMs: 5600,
+      texture: TEX.bossStormlord,
+      minionType: 'enemy.ravager',
+      maxHp: 255,
+      speed: 108,
+      attackCooldownMs: 2200,
+      summonIntervalMs: 5800,
       minionsPerWave: 3,
       maxActiveMinions: 5,
+      persuasionThreshold: 75,
       persuasionTheme: 'Honor & Purpose',
-      persuasionHint: 'Threats fail! Prove true strength serves freedom, not tyranny.',
+      persuasionHint: 'Threats fail! Prove true strength protects living freedom, not tyranny (Threshold: 75%).',
+      signatureAttackName: 'Hurricane Vortex & Tempest Warband',
       openingLine:
-        'You fought with steel in your spine, warrior. I am Stormlord, right-hand to the Thunder God. Threaten me and I will die with the Seal locked.',
-      systemPrompt: `You are Stormlord, Warlord of the Tempest Citadel and right-hand to the Thunder God.
-You respect strength and warrior honor above all else.
-Persuasion rule (Honor & Purpose):
-- THREATS FAIL completely (threatening violence, destruction, or death lowers persuasion_score!).
-- You are moved when the player proves that true strength exists to protect freedom and the sky—not to enforce tyranny and hoard lightning.`,
+        'Your hammer strikes true, warrior! Yet I am Stormlord. Threaten me and I will take this Sky-Seal to my grave. Speak—what purpose deserves true strength?',
+      systemPrompt: `You are Warlord Stormlord, scarred chieftain of the Tempest Citadel and right-hand to the Thunder God.
+Be SKEPTICAL, HONOR-BOUND, and CRITICAL:
+- THREATS FAIL! Any threat of violence, death, or domination hardens your pride and lowers persuasion_score.
+- You respect only moral clarity: prove that true warrior strength exists to defend living freedom and the world below—not to serve tyranny and ration lightning in chains.
+- Threshold to set convinced=true is persuasion_score >= 75.`,
       quickPrompts: [
-        'True strength shields the powerless—it does not hoard the sky in chains.',
-        'There is no honor in serving tyranny. Let the clouds belong to everyone.',
-        'I do not threaten you; I ask a warrior of honor to choose freedom over fear.',
+        'True strength shields living freedom—there is no honor in guarding a tyrant’s chains.',
+        'Hoarding the sky starves the valleys below. A true warlord protects life, not fear.',
+        'I offer no threat—choose honor and stand with freedom over Dominion tyranny.',
       ],
       positiveKeywords: [
         'honor',
@@ -180,12 +198,12 @@ Persuasion rule (Honor & Purpose):
         'protect',
         'strength',
         'warrior',
-        'people',
+        'living',
         'justice',
         'courage',
-        'hoard',
+        'life',
       ],
-      negativeKeywords: ['kill', 'destroy', 'crush', 'obey', 'die', 'suffer', 'threat'],
+      negativeKeywords: ['kill', 'destroy', 'crush', 'obey', 'die', 'suffer', 'threat', 'surrender'],
       sealName: 'Seal of the Sovereign Gale',
       reward: {
         label: '+35 Max HP  &  +1 Power / Kill',
@@ -200,9 +218,13 @@ Persuasion rule (Honor & Purpose):
     stageNumber: 4,
     title: 'Throne of the Chained Sky',
     subtitle: 'Final Master Seal • The Thunder God',
+    loreBriefing:
+      'High above the stratosphere gleams a blinding white-and-gold marble sanctum where rotating Sky-Seal rings bind the heavens. Here waits the Thunder God—not a petty tyrant, but a ruler convinced that only strict chains prevent untamed storms from tearing the earth apart.',
+    arenaStartTile: 56,
     weather: {
-      clearMs: 5500,
-      cloudyMs: 5500, // Rapid superstorm shifts
+      clearMs: 6000,
+      cloudyMs: 6000,
+      gatheringMs: 2000,
       startMode: 'cloudy',
     },
     pickupDensity: 'storm',
@@ -211,26 +233,31 @@ Persuasion rule (Honor & Purpose):
       name: 'Thunder God',
       rank: 'Supreme Ruler of The Nimbus Dominion',
       subordinateTo: 'None',
-      texture: 'boss-thundergod',
-      maxHp: 320,
-      speed: 124,
-      attackCooldownMs: 1700,
-      summonIntervalMs: 5200,
+      texture: TEX.bossThundergod,
+      minionType: 'enemy.seraph',
+      maxHp: 330,
+      speed: 118,
+      attackCooldownMs: 2100,
+      summonIntervalMs: 5600,
       minionsPerWave: 4,
       maxActiveMinions: 6,
+      persuasionThreshold: 85,
       persuasionTheme: 'Controlled Order vs. Untamed Freedom',
-      persuasionHint: 'Debate order vs. freedom—remind him why his own three commanders yielded.',
+      persuasionHint:
+        'Deep philosophical debate: challenge order-by-chains vs. untamed freedom (Threshold: 85%).',
+      signatureAttackName: 'Sky-Seal Mandate & Stratospheric Judgment',
       openingLine:
-        'So you reached the stratosphere, Thunder Monkey. I forged the Sky-Seals to stop wild tempests from tearing the earth apart. Why should I shatter the Master Seal?',
+        'You stand at the roof of the world, Thunder Monkey. I forged the Sky-Seals to save the earth from wild tempests. Why should I trade safe order for untamed chaos?',
       systemPrompt: `You are the Thunder God, Supreme Ruler of The Nimbus Dominion and creator of the four Sky-Seals.
-You genuinely believed rationing lightning and imprisoning storms prevented chaos and destruction.
-Persuasion rule (Philosophical Debate — Controlled Order vs. Untamed Freedom):
-- You must acknowledge the player's ideological argument AND react to whether your three subordinates (Stormguard, Thunderlord, Stormlord) have yielded.
-- You yield when the player argues convincingly for trust, balance, shared power, or untamed freedom over fear-driven control and tyranny.`,
+You genuinely believed rationing lightning and chaining the clouds prevented catastrophic tempests.
+Be PHILOSOPHICAL, SKEPTICAL, and DEEPLY CRITICAL:
+- Reject shallow slogans or apathy; demand a genuine philosophical defense of untamed freedom over controlled order.
+- Dynamically react to the hierarchy status injected below (whether Stormguard, Thunderlord, and Stormlord already chose to yield).
+- Threshold to set convinced=true is persuasion_score >= 85.`,
       quickPrompts: [
-        'Even your own commanders chose freedom—control built on chains always breaks.',
-        'Wild storms carry life and rain; hoarding lightning starves the world below.',
-        'Order without freedom is a cage. Trust the world to weather its own skies.',
+        'Safe order built on chains is only stagnation—even your own commanders chose freedom.',
+        'Wild storms carry rain and renewal. Hoarding lightning slowly strangles the living earth.',
+        'Trust the world to weather its own skies; true balance grows from freedom, not fear.',
       ],
       positiveKeywords: [
         'freedom',
@@ -243,16 +270,15 @@ Persuasion rule (Philosophical Debate — Controlled Order vs. Untamed Freedom):
         'cage',
         'chains',
         'fear',
-        'world',
+        'rain',
         'earth',
-        'shared',
+        'renewal',
         'commanders',
         'stormguard',
         'thunderlord',
         'stormlord',
-        'yield',
       ],
-      negativeKeywords: ['nothing', 'idk', 'whatever', 'shut up'],
+      negativeKeywords: ['nothing', 'whatever', 'idk', 'shut up', 'stupid', 'boring'],
       sealName: 'Master Sky-Seal',
       reward: {
         label: 'True Ending — Shatters the Master Sky-Seal',
