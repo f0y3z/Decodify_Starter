@@ -1,5 +1,4 @@
 import Phaser from 'phaser';
-import { aiConfig } from '@/ai/client';
 import { SCENES } from '@/config/game';
 import { getLevelMeta } from '@/config/levels';
 import { sfx } from '@/core/audio';
@@ -39,7 +38,6 @@ export class PersuasionScene extends Phaser.Scene {
   private busy = false;
   private showHistory = false;
   private resolved: 'pending' | 'convinced' | 'failed' = 'pending';
-  private sourceLabel = 'Offline Fallback';
 
   private overlayRoot?: HTMLDivElement;
   private resizeListener?: () => void;
@@ -58,14 +56,6 @@ export class PersuasionScene extends Phaser.Scene {
     this.busy = false;
     this.showHistory = false;
     this.resolved = 'pending';
-
-    const cfg = aiConfig();
-    this.sourceLabel =
-      cfg.provider === 'gemini'
-        ? `Gemini (${cfg.geminiModel})`
-        : cfg.provider === 'openai-compatible'
-          ? 'Live LLM Gateway'
-          : 'Offline Chronicle';
 
     this.history = [{ role: 'boss', text: this.boss.openingLine }];
 
@@ -135,7 +125,7 @@ export class PersuasionScene extends Phaser.Scene {
     const turnsLeft = Math.max(0, MAX_TURNS - this.turn);
     const crest = RANK_CRESTS[this.boss.id] ?? '⚡';
 
-    // 1. Slim Floating Top Meter Pill
+    // 1. Slim Floating Top Meter Bar
     const topHud = document.createElement('div');
     topHud.id = 'persuasion-hud';
     topHud.style.position = 'absolute';
@@ -147,8 +137,8 @@ export class PersuasionScene extends Phaser.Scene {
     topHud.style.justifyContent = 'space-between';
     topHud.style.alignItems = 'center';
     topHud.style.gap = '12px';
-    topHud.style.padding = '6px 14px';
-    topHud.style.borderRadius = '999px';
+    topHud.style.padding = '7px 14px';
+    topHud.style.borderRadius = '16px';
     topHud.style.background = 'rgba(9, 15, 29, 0.82)';
     topHud.style.backdropFilter = 'blur(8px)';
     topHud.style.border = '1px solid rgba(251, 191, 36, 0.45)';
@@ -156,24 +146,25 @@ export class PersuasionScene extends Phaser.Scene {
 
     const hudLeft = document.createElement('div');
     hudLeft.style.display = 'flex';
-    hudLeft.style.alignItems = 'center';
-    hudLeft.style.gap = '8px';
+    hudLeft.style.flexDirection = 'column';
+    hudLeft.style.alignItems = 'flex-start';
+    hudLeft.style.gap = '2px';
     hudLeft.style.minWidth = '0';
+    hudLeft.style.flex = '1';
 
     const titleSpan = document.createElement('span');
     titleSpan.textContent = `${crest} ${this.boss.name.toUpperCase()} • ${this.boss.persuasionTheme}`;
     titleSpan.style.fontSize = '12px';
     titleSpan.style.fontWeight = '800';
     titleSpan.style.color = '#fde68a';
-    titleSpan.style.whiteSpace = 'nowrap';
+    titleSpan.style.lineHeight = '1.2';
 
     const hintSpan = document.createElement('span');
     hintSpan.textContent = this.boss.persuasionHint;
     hintSpan.style.fontSize = '11px';
     hintSpan.style.color = '#cbd5e1';
-    hintSpan.style.whiteSpace = 'nowrap';
-    hintSpan.style.overflow = 'hidden';
-    hintSpan.style.textOverflow = 'ellipsis';
+    hintSpan.style.lineHeight = '1.25';
+    hintSpan.style.whiteSpace = 'normal';
 
     hudLeft.appendChild(titleSpan);
     hudLeft.appendChild(hintSpan);
@@ -209,11 +200,6 @@ export class PersuasionScene extends Phaser.Scene {
     barInner.style.transition = 'width 240ms ease';
     barOuter.appendChild(barInner);
 
-    const modePill = document.createElement('span');
-    modePill.textContent = this.sourceLabel;
-    modePill.style.fontSize = '10px';
-    modePill.style.color = '#94a3b8';
-
     const logBtn = document.createElement('button');
     logBtn.type = 'button';
     logBtn.textContent = this.showHistory ? 'Hide Log' : `Log (${this.history.length})`;
@@ -231,7 +217,6 @@ export class PersuasionScene extends Phaser.Scene {
 
     hudRight.appendChild(meterText);
     hudRight.appendChild(barOuter);
-    hudRight.appendChild(modePill);
     hudRight.appendChild(logBtn);
 
     topHud.appendChild(hudLeft);
@@ -310,30 +295,34 @@ export class PersuasionScene extends Phaser.Scene {
       return;
     }
 
-    // Quick argument chips row
-    const chipsRow = document.createElement('div');
-    chipsRow.style.display = 'flex';
-    chipsRow.style.gap = '6px';
-    chipsRow.style.overflowX = 'auto';
+    // Quick argument chips row (wrapped grid without horizontal scrollbar)
+    if (this.boss.quickPrompts.length > 0) {
+      const chipsRow = document.createElement('div');
+      chipsRow.style.display = 'grid';
+      chipsRow.style.gridTemplateColumns = `repeat(${this.boss.quickPrompts.length}, minmax(0, 1fr))`;
+      chipsRow.style.gap = '6px';
 
-    for (const promptText of this.boss.quickPrompts) {
-      const chip = document.createElement('button');
-      chip.type = 'button';
-      chip.textContent = promptText;
-      chip.disabled = this.busy;
-      chip.style.fontSize = '11px';
-      chip.style.padding = '3px 9px';
-      chip.style.borderRadius = '999px';
-      chip.style.border = '1px solid rgba(56, 189, 248, 0.4)';
-      chip.style.background = 'rgba(15, 23, 42, 0.9)';
-      chip.style.color = '#bae6fd';
-      chip.style.cursor = this.busy ? 'wait' : 'pointer';
-      chip.style.whiteSpace = 'nowrap';
-      chip.style.flexShrink = '0';
-      chip.onclick = () => void this.submitMessage(promptText);
-      chipsRow.appendChild(chip);
+      for (const promptText of this.boss.quickPrompts) {
+        const chip = document.createElement('button');
+        chip.type = 'button';
+        chip.textContent = promptText;
+        chip.disabled = this.busy;
+        chip.style.fontSize = '10.5px';
+        chip.style.lineHeight = '1.25';
+        chip.style.padding = '5px 10px';
+        chip.style.borderRadius = '10px';
+        chip.style.border = '1px solid rgba(56, 189, 248, 0.4)';
+        chip.style.background = 'rgba(15, 23, 42, 0.9)';
+        chip.style.color = '#bae6fd';
+        chip.style.cursor = this.busy ? 'wait' : 'pointer';
+        chip.style.textAlign = 'left';
+        chip.style.whiteSpace = 'normal';
+        chip.style.wordBreak = 'break-word';
+        chip.onclick = () => void this.submitMessage(promptText);
+        chipsRow.appendChild(chip);
+      }
+      dock.appendChild(chipsRow);
     }
-    dock.appendChild(chipsRow);
 
     // Input row
     const form = document.createElement('form');
@@ -637,13 +626,6 @@ export class PersuasionScene extends Phaser.Scene {
 
     this.busy = false;
     this.score = result.persuasion_score;
-    const cfg = aiConfig();
-    this.sourceLabel =
-      result.source === 'llm'
-        ? cfg.provider === 'gemini'
-          ? `Gemini Live (${cfg.geminiModel})`
-          : 'Live LLM Gateway'
-        : 'Offline Fallback';
     this.history.push({ role: 'boss', text: result.boss_reply });
 
     if (result.convinced) {
