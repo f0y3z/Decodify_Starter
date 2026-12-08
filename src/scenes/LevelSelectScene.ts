@@ -1,5 +1,6 @@
 import Phaser from 'phaser';
 import { GAME, SCENES } from '@/config/game';
+import { getLevelMeta } from '@/config/levels';
 import { resolveTheme } from '@/config/theme';
 import { createBackground } from '@/core/background';
 import { WORLDS, type World } from '@/levels/worlds';
@@ -27,13 +28,13 @@ export class LevelSelectScene extends Phaser.Scene {
   }
 
   create(): void {
-    const theme = resolveTheme('meadow');
+    const theme = resolveTheme('gate');
     createBackground(this, theme, GAME.WIDTH);
 
     this.add
-      .text(GAME.WIDTH / 2, 64, 'Choose a Level', {
+      .text(GAME.WIDTH / 2, 58, 'Choose a Sky-Seal Stage', {
         fontFamily: GAME.FONT,
-        fontSize: '42px',
+        fontSize: '38px',
         fontStyle: 'bold',
         color: '#ffffff',
         stroke: '#1b2430',
@@ -42,9 +43,9 @@ export class LevelSelectScene extends Phaser.Scene {
       .setOrigin(0.5);
 
     this.add
-      .text(GAME.WIDTH / 2, 106, 'Beat a level to unlock the next one', {
+      .text(GAME.WIDTH / 2, 98, 'Defeat each commander and shatter their conviction to unbind the sky', {
         fontFamily: GAME.FONT,
-        fontSize: '16px',
+        fontSize: '15px',
         color: '#e6f0ff',
       })
       .setOrigin(0.5);
@@ -98,9 +99,10 @@ export class LevelSelectScene extends Phaser.Scene {
 
   private createCard(world: World, level: LevelDef, localIndex: number, y: number): void {
     const unlocked = save.isUnlocked(level.id);
-    const width = 230;
-    const height = 168;
-    const gap = 34;
+    const meta = getLevelMeta(level.id);
+    const width = 198;
+    const height = 192;
+    const gap = 18;
     const total = world.levels.length * width + (world.levels.length - 1) * gap;
     const x = GAME.WIDTH / 2 - total / 2 + width / 2 + localIndex * (width + gap);
 
@@ -108,35 +110,46 @@ export class LevelSelectScene extends Phaser.Scene {
     frame.setStrokeStyle(2, 0xffffff, 0.2);
 
     const number = this.add
-      .text(0, -height / 2 + 8, level.id, {
+      .text(0, -height / 2 + 10, `${level.id} • ${meta.boss.name}`, {
         fontFamily: GAME.MONO,
-        fontSize: '13px',
-        color: '#9fb4cc',
+        fontSize: '11px',
+        color: '#7dd3fc',
       })
       .setOrigin(0.5, 0);
 
     const name = this.add
-      .text(0, -22, level.name, {
+      .text(0, -30, level.name, {
         fontFamily: GAME.FONT,
-        fontSize: '22px',
+        fontSize: '18px',
+        fontStyle: 'bold',
         color: unlocked ? '#ffffff' : '#7d8ea6',
         align: 'center',
-        wordWrap: { width: width - 30 },
+        wordWrap: { width: width - 22 },
+      })
+      .setOrigin(0.5);
+
+    const reward = this.add
+      .text(0, 14, meta.boss.reward.label, {
+        fontFamily: GAME.MONO,
+        fontSize: '10px',
+        color: '#fde68a',
+        align: 'center',
+        wordWrap: { width: width - 22 },
       })
       .setOrigin(0.5);
 
     const best = save.bestFor(level.id);
     const stats = this.add
-      .text(0, 34, best ? `best  ${best.coins} coins  ·  ${best.score} pts` : 'not played yet', {
+      .text(0, 48, best ? `best ${best.coins}⚡ · ${best.score} pts` : 'unclaimed', {
         fontFamily: GAME.MONO,
-        fontSize: '12px',
+        fontSize: '11px',
         color: '#b9c9dd',
         align: 'center',
       })
       .setOrigin(0.5);
 
     const badge = this.add
-      .text(0, height / 2 - 26, unlocked ? 'PLAY' : 'LOCKED', {
+      .text(0, height / 2 - 22, unlocked ? 'PLAY' : 'LOCKED', {
         fontFamily: GAME.FONT,
         fontSize: '14px',
         fontStyle: 'bold',
@@ -144,7 +157,7 @@ export class LevelSelectScene extends Phaser.Scene {
       })
       .setOrigin(0.5);
 
-    const container = this.add.container(x, y, [frame, number, name, stats, badge]);
+    const container = this.add.container(x, y, [frame, number, name, reward, stats, badge]);
     container.setSize(width, height);
     container.setInteractive({ useHandCursor: true });
 

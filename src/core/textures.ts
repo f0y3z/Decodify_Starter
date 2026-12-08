@@ -26,6 +26,13 @@ export const TEX = {
   tileGrass: 'tile-grass',
   tileDirt: 'tile-dirt',
   tileOneway: 'tile-oneway',
+  lightningBolt: 'lightning-bolt',
+  hammerArc: 'hammer-arc',
+  orb: 'storm-orb',
+  bossStormguard: 'boss-stormguard',
+  bossThunderlord: 'boss-thunderlord',
+  bossStormlord: 'boss-stormlord',
+  bossThundergod: 'boss-thundergod',
 } as const;
 
 /** The hero sheet is 8 frames of 32×32, laid out left to right. */
@@ -190,52 +197,55 @@ function drawPlatform(ctx: Ctx): void {
 /* ------------------------------------------------------------------- items */
 
 function drawCoin(ctx: Ctx): void {
+  // Power Flash: crystallized living lightning spark
   ctx.clearRect(0, 0, 24, 24);
   circle(ctx, 12, 12, 10);
-  ctx.fillStyle = '#c98a12';
+  ctx.fillStyle = 'rgba(56, 189, 248, 0.28)';
   ctx.fill();
-  circle(ctx, 12, 12, 8);
-  ctx.fillStyle = '#ffd166';
+  circle(ctx, 12, 12, 7.5);
+  ctx.fillStyle = '#0ea5e9';
   ctx.fill();
-  circle(ctx, 12, 12, 5);
-  ctx.fillStyle = '#f2b632';
-  ctx.fill();
-  ctx.fillStyle = '#fff3c4';
+  // Lightning bolt inside crystal
+  ctx.fillStyle = '#fef08a';
   ctx.beginPath();
-  ctx.arc(9, 8, 3, Math.PI * 0.9, Math.PI * 1.7);
-  ctx.strokeStyle = '#fff3c4';
-  ctx.lineWidth = 2;
+  ctx.moveTo(13, 4);
+  ctx.lineTo(7, 13);
+  ctx.lineTo(11.5, 13);
+  ctx.lineTo(10, 20);
+  ctx.lineTo(17, 10.5);
+  ctx.lineTo(12.5, 10.5);
+  ctx.closePath();
+  ctx.fill();
+  ctx.strokeStyle = '#ffffff';
+  ctx.lineWidth = 1;
   ctx.stroke();
-  ctx.fillStyle = '#b8790a';
-  ctx.fillRect(11, 7, 2, 10);
 }
 
 function drawGoal(ctx: Ctx): void {
+  // Sky-Seal Shrine Monolith
   ctx.clearRect(0, 0, 32, 96);
-  // pole
-  ctx.fillStyle = '#b9c2cc';
-  ctx.fillRect(13, 6, 6, 90);
-  ctx.fillStyle = '#e8eef4';
-  ctx.fillRect(13, 6, 2, 90);
-  // ball on top
-  circle(ctx, 16, 6, 4);
-  ctx.fillStyle = '#ffd166';
+  // Stone pillar
+  ctx.fillStyle = '#334155';
+  rounded(ctx, 9, 28, 14, 68, 3);
   ctx.fill();
-  // flag
-  ctx.fillStyle = '#ef476f';
-  ctx.beginPath();
-  ctx.moveTo(19, 10);
-  ctx.lineTo(31, 18);
-  ctx.lineTo(19, 26);
-  ctx.closePath();
+  ctx.fillStyle = '#475569';
+  ctx.fillRect(11, 30, 4, 64);
+  // Base pedestal
+  ctx.fillStyle = '#1e293b';
+  rounded(ctx, 4, 86, 24, 10, 2);
   ctx.fill();
-  ctx.fillStyle = '#ff8ba5';
-  ctx.beginPath();
-  ctx.moveTo(19, 10);
-  ctx.lineTo(26, 14);
-  ctx.lineTo(19, 18);
-  ctx.closePath();
+  // Glowing Sky-Seal Ring
+  circle(ctx, 16, 18, 12);
+  ctx.strokeStyle = '#38bdf8';
+  ctx.lineWidth = 3;
+  ctx.stroke();
+  circle(ctx, 16, 18, 7);
+  ctx.fillStyle = '#fde047';
   ctx.fill();
+  // Crown spark
+  ctx.fillStyle = '#ffffff';
+  ctx.fillRect(15, 11, 2, 14);
+  ctx.fillRect(9, 17, 14, 2);
 }
 
 function drawNpc(ctx: Ctx): void {
@@ -275,32 +285,32 @@ function drawNpc(ctx: Ctx): void {
 }
 
 function drawWalker(ctx: Ctx): void {
-  // two 32×32 frames side by side
+  // Nimbus Dominion Trooper: two 32×32 frames side by side
   ctx.clearRect(0, 0, 64, 32);
   const frame = (ox: number, squash: number, footShift: number) => {
-    const h = 18 + squash;
-    const top = 30 - h;
-    ctx.fillStyle = '#8f5cf7';
-    rounded(ctx, ox + 6, top, 20, h, 8);
+    const h = 20 + squash;
+    const top = 28 - h;
+    // Storm armor body
+    ctx.fillStyle = '#334155';
+    rounded(ctx, ox + 6, top, 20, h, 6);
     ctx.fill();
-    ctx.fillStyle = '#b58bff';
-    rounded(ctx, ox + 8, top + 2, 16, 7, 5);
+    // Pauldrons / helmet highlight
+    ctx.fillStyle = '#64748b';
+    rounded(ctx, ox + 5, top + 1, 22, 8, 4);
     ctx.fill();
+    // Visor glow
+    ctx.fillStyle = '#0f172a';
+    rounded(ctx, ox + 9, top + 6, 14, 6, 2);
+    ctx.fill();
+    ctx.fillStyle = '#38bdf8';
+    ctx.fillRect(ox + 11, top + 8, 4, 2);
+    ctx.fillRect(ox + 17, top + 8, 4, 2);
+    // Dominion crest
+    ctx.fillStyle = '#f59e0b';
+    ctx.fillRect(ox + 15, top - 2, 2, 4);
 
-    // eyes
-    ctx.fillStyle = '#ffffff';
-    circle(ctx, ox + 12, top + 8, 3);
-    ctx.fill();
-    circle(ctx, ox + 20, top + 8, 3);
-    ctx.fill();
-    ctx.fillStyle = '#241a12';
-    circle(ctx, ox + 12.8, top + 8.4, 1.4);
-    ctx.fill();
-    circle(ctx, ox + 20.8, top + 8.4, 1.4);
-    ctx.fill();
-
-    // feet
-    ctx.fillStyle = '#4a2f99';
+    // Armored boots
+    ctx.fillStyle = '#1e293b';
     rounded(ctx, ox + 7 + footShift, 27, 7, 4, 2);
     ctx.fill();
     rounded(ctx, ox + 18 - footShift, 27, 7, 4, 2);
@@ -311,11 +321,14 @@ function drawWalker(ctx: Ctx): void {
 }
 
 function drawHero(ctx: Ctx): void {
+  // Thunder Monkey: 8 frames of 32×32
   const ink = '#241a12';
-  const body = '#f7a83c';
-  const bodyDark = '#d9842a';
-  const scarf = '#ef476f';
-  const shoe = '#2c2f3a';
+  const fur = '#c97a2b';
+  const furLight = '#f4b860';
+  const face = '#fde6c4';
+  const headband = '#38bdf8';
+  const belt = '#eab308';
+  const boot = '#1e293b';
 
   const drawFrame = (index: number) => {
     const ox = index * HERO_FRAME_SIZE;
@@ -340,13 +353,11 @@ function drawHero(ctx: Ctx): void {
       footA = 26 - lift;
       footB = 26 - (1 - lift);
     } else if (index === 5) {
-      // jump: feet tucked
       footA = 24;
       footB = 24;
       offA = -5;
       offB = 1;
     } else if (index === 6) {
-      // fall: feet spread
       offA = -8;
       offB = 4;
     } else if (hurt) {
@@ -356,75 +367,206 @@ function drawHero(ctx: Ctx): void {
       offB = 4;
     }
 
-    // shoes
-    ctx.fillStyle = shoe;
-    rounded(ctx, ox + 16 + offA, footA, 6, 4, 2);
+    // Monkey tail curling behind
+    ctx.strokeStyle = fur;
+    ctx.lineWidth = 2.5;
+    ctx.beginPath();
+    ctx.moveTo(ox + 8, 22 + bob);
+    ctx.quadraticCurveTo(ox + 2, 18 + bob, ox + 4, 12 + bob);
+    ctx.stroke();
+
+    // Ears
+    ctx.fillStyle = fur;
+    circle(ctx, ox + 7.5, 11 + bob, 3.2);
     ctx.fill();
-    rounded(ctx, ox + 16 + offB, footB, 6, 4, 2);
+    circle(ctx, ox + 23.5, 11 + bob, 3.2);
+    ctx.fill();
+    ctx.fillStyle = face;
+    circle(ctx, ox + 7.5, 11 + bob, 1.6);
+    ctx.fill();
+    circle(ctx, ox + 23.5, 11 + bob, 1.6);
     ctx.fill();
 
-    // body
-    ctx.fillStyle = body;
-    rounded(ctx, ox + 8, 7 + bob, 16, 20, 7);
+    // Boots
+    ctx.fillStyle = boot;
+    rounded(ctx, ox + 15 + offA, footA, 6, 4, 2);
     ctx.fill();
-    ctx.fillStyle = bodyDark;
-    rounded(ctx, ox + 8, 21 + bob, 16, 6, 5);
-    ctx.fill();
-
-    // scarf
-    ctx.fillStyle = scarf;
-    rounded(ctx, ox + 8, 16 + bob, 16, 4, 2);
-    ctx.fill();
-    ctx.fillRect(ox + 21, 18 + bob, 5, 3);
-
-    // eyes
-    ctx.fillStyle = '#ffffff';
-    circle(ctx, ox + 13, 12.5 + bob, 2.9);
-    ctx.fill();
-    circle(ctx, ox + 20, 12.5 + bob, 2.9);
+    rounded(ctx, ox + 15 + offB, footB, 6, 4, 2);
     ctx.fill();
 
+    // Body
+    ctx.fillStyle = fur;
+    rounded(ctx, ox + 8, 6 + bob, 15, 21, 7);
+    ctx.fill();
+    ctx.fillStyle = furLight;
+    rounded(ctx, ox + 11, 17 + bob, 9, 8, 4);
+    ctx.fill();
+
+    // Face mask
+    ctx.fillStyle = face;
+    rounded(ctx, ox + 10, 9.5 + bob, 12, 7.5, 3.5);
+    ctx.fill();
+
+    // Electric cyan headband + trailing tails
+    ctx.fillStyle = headband;
+    rounded(ctx, ox + 8, 6.5 + bob, 15, 3.5, 1.5);
+    ctx.fill();
+    ctx.fillRect(ox + 3, 7 + bob, 5, 2.5);
+
+    // Belt
+    ctx.fillStyle = belt;
+    ctx.fillRect(ox + 9, 18 + bob, 13, 2.5);
+
+    // Eyes
     if (hurt) {
       ctx.strokeStyle = ink;
       ctx.lineWidth = 1.4;
-      [13, 20].forEach((x) => {
+      [13, 19].forEach((x) => {
         ctx.beginPath();
-        ctx.moveTo(ox + x - 1.6, 11 + bob);
-        ctx.lineTo(ox + x + 1.6, 14.2 + bob);
-        ctx.moveTo(ox + x + 1.6, 11 + bob);
-        ctx.lineTo(ox + x - 1.6, 14.2 + bob);
+        ctx.moveTo(ox + x - 1.5, 11 + bob);
+        ctx.lineTo(ox + x + 1.5, 14 + bob);
+        ctx.moveTo(ox + x + 1.5, 11 + bob);
+        ctx.lineTo(ox + x - 1.5, 14 + bob);
         ctx.stroke();
       });
     } else {
       ctx.fillStyle = ink;
-      circle(ctx, ox + 14, 13.2 + bob, 1.3);
+      circle(ctx, ox + 13.5, 12.8 + bob, 1.5);
       ctx.fill();
-      circle(ctx, ox + 21, 13.2 + bob, 1.3);
-      ctx.fill();
-    }
-
-    // arms
-    ctx.fillStyle = body;
-    if (index === 5) {
-      rounded(ctx, ox + 5, 10 + bob, 4, 8, 2);
-      ctx.fill();
-    } else {
-      rounded(ctx, ox + 5, 15 + bob, 4, 7, 2);
-      ctx.fill();
-      rounded(ctx, ox + 23, 15 + bob, 4, 7, 2);
+      circle(ctx, ox + 19.5, 12.8 + bob, 1.5);
       ctx.fill();
     }
 
-    // outline
+    // Stolen Thunder-Hammer held in front hand!
+    const hx = ox + 22;
+    const hy = index === 5 ? 10 + bob : 14 + bob;
+    ctx.fillStyle = '#78350f';
+    ctx.fillRect(hx + 2, hy, 2, 10);
+    ctx.fillStyle = '#475569';
+    rounded(ctx, hx - 1, hy - 4, 8, 6, 2);
+    ctx.fill();
+    ctx.fillStyle = '#38bdf8';
+    ctx.fillRect(hx, hy - 2, 6, 2);
+
+    // Outline
     ctx.strokeStyle = 'rgba(36, 26, 18, 0.55)';
     ctx.lineWidth = 1;
-    rounded(ctx, ox + 8, 7 + bob, 16, 20, 7);
+    rounded(ctx, ox + 8, 6 + bob, 15, 21, 7);
     ctx.stroke();
 
     ctx.restore();
   };
 
   for (let i = 0; i < HERO_FRAME_COUNT; i++) drawFrame(i);
+}
+
+function drawBossSprite(
+  ctx: Ctx,
+  armorPrimary: string,
+  armorTrim: string,
+  visor: string,
+  crown: boolean,
+): void {
+  ctx.clearRect(0, 0, 56, 56);
+  // Cape / aura
+  ctx.fillStyle = armorTrim;
+  rounded(ctx, 8, 16, 40, 32, 10);
+  ctx.fill();
+  // Heavy armor torso
+  ctx.fillStyle = armorPrimary;
+  rounded(ctx, 12, 12, 32, 36, 9);
+  ctx.fill();
+  // Shoulder pauldrons
+  ctx.fillStyle = armorTrim;
+  rounded(ctx, 6, 13, 12, 14, 5);
+  ctx.fill();
+  rounded(ctx, 38, 13, 12, 14, 5);
+  ctx.fill();
+  // Helmet visor
+  ctx.fillStyle = '#0f172a';
+  rounded(ctx, 17, 17, 22, 10, 4);
+  ctx.fill();
+  ctx.fillStyle = visor;
+  ctx.fillRect(20, 20, 6, 3);
+  ctx.fillRect(30, 20, 6, 3);
+  // Chest core
+  circle(ctx, 28, 35, 5);
+  ctx.fillStyle = visor;
+  ctx.fill();
+  // Crown / horns
+  if (crown) {
+    ctx.fillStyle = '#fde047';
+    ctx.beginPath();
+    ctx.moveTo(16, 13);
+    ctx.lineTo(20, 3);
+    ctx.lineTo(25, 11);
+    ctx.lineTo(28, 2);
+    ctx.lineTo(31, 11);
+    ctx.lineTo(36, 3);
+    ctx.lineTo(40, 13);
+    ctx.closePath();
+    ctx.fill();
+  } else {
+    ctx.fillStyle = armorTrim;
+    ctx.beginPath();
+    ctx.moveTo(15, 13);
+    ctx.lineTo(12, 4);
+    ctx.lineTo(21, 12);
+    ctx.closePath();
+    ctx.fill();
+    ctx.beginPath();
+    ctx.moveTo(41, 13);
+    ctx.lineTo(44, 4);
+    ctx.lineTo(35, 12);
+    ctx.closePath();
+    ctx.fill();
+  }
+}
+
+function drawLightningBolt(ctx: Ctx): void {
+  ctx.clearRect(0, 0, 28, 220);
+  ctx.fillStyle = 'rgba(56, 189, 248, 0.32)';
+  ctx.fillRect(6, 0, 16, 220);
+  ctx.strokeStyle = '#fef08a';
+  ctx.lineWidth = 5;
+  ctx.beginPath();
+  ctx.moveTo(14, 0);
+  ctx.lineTo(7, 50);
+  ctx.lineTo(21, 95);
+  ctx.lineTo(8, 145);
+  ctx.lineTo(19, 185);
+  ctx.lineTo(13, 220);
+  ctx.stroke();
+  ctx.strokeStyle = '#ffffff';
+  ctx.lineWidth = 2;
+  ctx.stroke();
+}
+
+function drawHammerArc(ctx: Ctx): void {
+  ctx.clearRect(0, 0, 56, 44);
+  ctx.strokeStyle = '#38bdf8';
+  ctx.lineWidth = 7;
+  ctx.beginPath();
+  ctx.arc(8, 22, 34, -0.9, 0.9);
+  ctx.stroke();
+  ctx.strokeStyle = '#fef08a';
+  ctx.lineWidth = 3;
+  ctx.beginPath();
+  ctx.arc(10, 22, 34, -0.8, 0.8);
+  ctx.stroke();
+}
+
+function drawOrb(ctx: Ctx): void {
+  ctx.clearRect(0, 0, 16, 16);
+  circle(ctx, 8, 8, 7);
+  ctx.fillStyle = 'rgba(244, 63, 94, 0.35)';
+  ctx.fill();
+  circle(ctx, 8, 8, 4.5);
+  ctx.fillStyle = '#fb7185';
+  ctx.fill();
+  circle(ctx, 8, 8, 2);
+  ctx.fillStyle = '#fef08a';
+  ctx.fill();
 }
 
 /* ------------------------------------------------------------------- entry */
@@ -440,6 +582,23 @@ export function createGameTextures(scene: Phaser.Scene): void {
   makeCanvas(scene, TEX.goal, 32, 96, drawGoal);
   makeCanvas(scene, TEX.npc, 32, 32, drawNpc);
   makeCanvas(scene, TEX.walker, 64, 32, drawWalker);
+  makeCanvas(scene, TEX.lightningBolt, 28, 220, drawLightningBolt);
+  makeCanvas(scene, TEX.hammerArc, 56, 44, drawHammerArc);
+  makeCanvas(scene, TEX.orb, 16, 16, drawOrb);
+
+  makeCanvas(scene, TEX.bossStormguard, 56, 56, (ctx) =>
+    drawBossSprite(ctx, '#3b5998', '#60a5fa', '#38bdf8', false),
+  );
+  makeCanvas(scene, TEX.bossThunderlord, 56, 56, (ctx) =>
+    drawBossSprite(ctx, '#4c1d95', '#a78bfa', '#fbbf24', false),
+  );
+  makeCanvas(scene, TEX.bossStormlord, 56, 56, (ctx) =>
+    drawBossSprite(ctx, '#7f1d1d', '#f59e0b', '#fef08a', false),
+  );
+  makeCanvas(scene, TEX.bossThundergod, 56, 56, (ctx) =>
+    drawBossSprite(ctx, '#0f172a', '#06b6d4', '#fde047', true),
+  );
+
   makeCanvas(scene, TEX.particle, 8, 8, (ctx) => {
     circle(ctx, 4, 4, 4);
     ctx.fillStyle = '#ffffff';

@@ -9,6 +9,7 @@ import { GameScene } from '@/scenes/GameScene';
 import { HudScene } from '@/scenes/HudScene';
 import { LevelSelectScene } from '@/scenes/LevelSelectScene';
 import { PauseScene } from '@/scenes/PauseScene';
+import { PersuasionScene } from '@/scenes/PersuasionScene';
 import { ResultScene } from '@/scenes/ResultScene';
 
 const config: Phaser.Types.Core.GameConfig = {
@@ -39,6 +40,7 @@ const config: Phaser.Types.Core.GameConfig = {
     GameScene,
     HudScene,
     PauseScene,
+    PersuasionScene,
     ResultScene,
   ],
 };

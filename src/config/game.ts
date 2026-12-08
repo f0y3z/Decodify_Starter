@@ -17,12 +17,14 @@ export const DEPTH = {
   background: -100,
   hills: -50,
   clouds: -40,
+  weather: -20,
   tiles: 0,
   oneway: 1,
   hazards: 5,
   items: 10,
   platforms: 15,
   enemies: 20,
+  boss: 22,
   npcs: 25,
   player: 30,
   effects: 40,
@@ -38,6 +40,7 @@ export const SCENES = {
   GAME: 'Game',
   HUD: 'Hud',
   PAUSE: 'Pause',
+  PERSUASION: 'Persuasion',
   RESULT: 'Result',
 } as const;
 

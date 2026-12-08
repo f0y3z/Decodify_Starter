@@ -1,13 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 
 /**
- * End-to-end smoke tests.
- *
- * They prove the built game boots, reaches a level, survives input, completes
- * a level, unlocks the next one, and starts it — all without a runtime error.
- *
- *   npx playwright install chromium
- *   npm run test:e2e
+ * End-to-end smoke tests for Decodify: Thunder Monkey — Chronicles of the Chained Sky.
  */
 
 function collectErrors(page: Page): string[] {
@@ -51,31 +45,52 @@ async function bootToLevel(page: Page): Promise<void> {
   expect(scenes).toContain('Hud');
 }
 
-test('boots, starts 1-1, and survives movement input', async ({ page }) => {
+test('boots, starts 1-1, and survives movement + Thunder Monkey skills', async ({ page }) => {
   const errors = collectErrors(page);
   await bootToLevel(page);
 
   await page.keyboard.down('ArrowRight');
-  await page.waitForTimeout(350);
+  await page.waitForTimeout(300);
   await page.keyboard.press('Space');
-  await page.waitForTimeout(350);
+  await page.waitForTimeout(200);
+  await page.keyboard.press('KeyJ');
+  await page.waitForTimeout(200);
+  await page.keyboard.press('KeyL');
+  await page.waitForTimeout(200);
   await page.keyboard.up('ArrowRight');
 
   expect(errors, errors.join('\n')).toEqual([]);
 });
 
-test('completing 1-1 unlocks 1-2 and Enter starts the next level', async ({ page }) => {
+test('defeating Stormguard opens Persuasion Gate, unlocks 1-2, and advances cleanly', async ({ page }) => {
   const errors = collectErrors(page);
   await bootToLevel(page);
 
-  // Move the player onto the goal instead of playing the whole level. This
-  // tests the completion -> save -> next-level path without a long input
-  // sequence that would be brittle.
+  // Defeat Stormguard directly to test Boss Defeat -> Persuasion Gate -> Seal Blessing -> Next Level
   await page.evaluate(() => {
     const game = (window as { __DECODIFY__?: any }).__DECODIFY__;
     const scene = game.scene.getScene('Game');
-    scene.player.body.reset(scene.level.goal.x, scene.level.goal.y - 30);
+    scene.boss.takeDamage(999, 0, 0, 'thunder');
   });
+
+  await page.waitForFunction(
+    () => (window as { __DECODIFY__?: any }).__DECODIFY__.scene.isActive('Persuasion'),
+    null,
+    { timeout: 8000 },
+  );
+
+  await page.waitForSelector('#persuasion-overlay button');
+  // Click persuasive quick argument chips until convinced (offline fallback works with gateway off)
+  for (let i = 0; i < 3; i++) {
+    const advance = page.locator('#persuasion-overlay button', { hasText: 'Advance to' });
+    if ((await advance.count()) > 0) break;
+    await page.locator('#persuasion-overlay button').first().click();
+    await page.waitForTimeout(250);
+  }
+
+  const advanceBtn = page.locator('#persuasion-overlay button', { hasText: 'Advance to' });
+  await expect(advanceBtn).toBeVisible({ timeout: 5000 });
+  await advanceBtn.click();
 
   await page.waitForFunction(
     () => (window as { __DECODIFY__?: any }).__DECODIFY__.scene.isActive('Result'),

@@ -43,13 +43,13 @@ export interface LevelDef {
   legend: Record<string, TileKind>;
   /** Equal-length rows of characters. */
   map: string[];
-  /** Enemies, coins, NPCs, the goal, platforms… */
+  /** Enemies, pickups, NPCs, the goal, platforms… */
   objects?: SpawnSpec[];
   /** Short line shown when the level starts. */
   hint?: string;
 }
 
-export type ThemeName = 'meadow' | 'cave' | 'dusk';
+export type ThemeName = 'meadow' | 'cave' | 'dusk' | 'gate' | 'bastion' | 'citadel' | 'throne';
 
 /** Theme colours + which tile textures to draw. */
 export interface Theme {
@@ -60,11 +60,89 @@ export interface Theme {
   accent: number;
 }
 
+export type WeatherMode = 'clear' | 'cloudy';
+
+export type BossId = 'stormguard' | 'thunderlord' | 'stormlord' | 'thundergod';
+
+export interface SealReward {
+  label: string;
+  maxHpBonus: number;
+  maxPowerBonus: number;
+  killPowerBonus: number;
+  isTrueEnding?: boolean;
+}
+
+export interface WeatherSchedule {
+  clearMs: number;
+  cloudyMs: number;
+  startMode: WeatherMode;
+}
+
+export interface BossConfig {
+  id: BossId;
+  name: string;
+  rank: string;
+  subordinateTo: string;
+  texture: string;
+  maxHp: number;
+  speed: number;
+  attackCooldownMs: number;
+  summonIntervalMs: number;
+  minionsPerWave: number;
+  maxActiveMinions: number;
+  persuasionTheme: string;
+  persuasionHint: string;
+  openingLine: string;
+  systemPrompt: string;
+  quickPrompts: string[];
+  positiveKeywords: string[];
+  negativeKeywords: string[];
+  sealName: string;
+  reward: SealReward;
+}
+
+export interface LevelMetaConfig {
+  levelId: string;
+  stageNumber: number;
+  title: string;
+  subtitle: string;
+  weather: WeatherSchedule;
+  pickupDensity: 'generous' | 'scarce' | 'moderate' | 'storm';
+  boss: BossConfig;
+}
+
+export interface PersuasionTurn {
+  role: 'player' | 'boss';
+  text: string;
+  scoreDelta?: number;
+}
+
+export interface PersuasionResult {
+  boss_reply: string;
+  persuasion_score: number;
+  convinced: boolean;
+  source: 'llm' | 'offline';
+}
+
 /** Payloads for the global event bus. Add your own events here. */
 export interface GameEvents {
   'coins:changed': { coins: number };
   'lives:changed': { lives: number };
   'score:changed': { score: number };
+  'hp:changed': { hp: number; maxHp: number };
+  'power:changed': { power: number; maxPower: number; perKill: number };
+  'weather:changed': { mode: WeatherMode; remainingMs: number; totalMs: number };
+  'skills:changed': {
+    hammerCooldownMs: number;
+    thunderCooldownMs: number;
+    ultimateCooldownMs: number;
+    power: number;
+    isCloudy: boolean;
+  };
+  'boss:spawned': { bossId: BossId; name: string; rank: string; hp: number; maxHp: number };
+  'boss:hp': { hp: number; maxHp: number; stunned: boolean };
+  'boss:defeated': { bossId: BossId; levelId: string };
+  'seals:changed': { sealsYielded: string[] };
   'level:started': {
     levelId: string;
     name: string;
@@ -86,4 +164,7 @@ export interface RunResult {
   coins: number;
   score: number;
   lives: number;
+  sealYielded?: string;
+  rewardLabel?: string;
+  trueEnding?: boolean;
 }

@@ -21,5 +21,15 @@ export default defineConfig({
     timeout: 180_000,
     reuseExistingServer: false,
   },
-  projects: [{ name: 'chromium', use: { browserName: 'chromium' } }],
+  projects: [
+    {
+      name: 'chromium',
+      use: {
+        browserName: 'chromium',
+        ...(process.env.PLAYWRIGHT_CHROME_PATH
+          ? { launchOptions: { executablePath: process.env.PLAYWRIGHT_CHROME_PATH } }
+          : {}),
+      },
+    },
+  ],
 });

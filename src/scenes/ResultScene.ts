@@ -7,7 +7,7 @@ import { save } from '@/systems/SaveManager';
 import { Button } from '@/ui/Button';
 import type { RunResult } from '@/types';
 
-/** End-of-level / game-over screen. */
+/** End-of-level, Seal Blessing summary, True Ending, or Game Over screen. */
 export class ResultScene extends Phaser.Scene {
   private result!: RunResult;
 
@@ -18,21 +18,30 @@ export class ResultScene extends Phaser.Scene {
   create(data: RunResult): void {
     this.result = data;
     const complete = data.outcome === 'complete';
+    const trueEnding = Boolean(data.trueEnding && complete);
     const level = getLevel(data.levelId);
     const next = nextLevel(data.levelId);
     const best = save.bestFor(data.levelId);
 
+    const bgColor = trueEnding ? 0x0b1f33 : complete ? 0x10251c : 0x26141a;
+
     this.add
-      .rectangle(0, 0, GAME.WIDTH, GAME.HEIGHT, complete ? 0x10251c : 0x26141a, 0.92)
+      .rectangle(0, 0, GAME.WIDTH, GAME.HEIGHT, bgColor, 0.95)
       .setOrigin(0)
       .setDepth(DEPTH.background);
 
+    const heading = trueEnding
+      ? 'THE SKY IS UNCHAINED!'
+      : complete
+        ? 'SKY-SEAL SHATTERED'
+        : 'DEFEATED IN THE STORM';
+
     this.add
-      .text(GAME.WIDTH / 2, 118, complete ? 'LEVEL COMPLETE' : 'GAME OVER', {
+      .text(GAME.WIDTH / 2, 92, heading, {
         fontFamily: GAME.FONT,
-        fontSize: '54px',
+        fontSize: trueEnding ? '44px' : '48px',
         fontStyle: 'bold',
-        color: complete ? '#b7f0c8' : '#ffb4b4',
+        color: trueEnding ? '#fde047' : complete ? '#b7f0c8' : '#ffb4b4',
         stroke: '#0b1220',
         strokeThickness: 8,
       })
@@ -40,26 +49,40 @@ export class ResultScene extends Phaser.Scene {
       .setDepth(DEPTH.overlay);
 
     this.add
-      .text(GAME.WIDTH / 2, 172, level?.name ?? data.levelId, {
-        fontFamily: GAME.FONT,
-        fontSize: '20px',
-        color: '#eaf3ff',
-      })
+      .text(
+        GAME.WIDTH / 2,
+        144,
+        trueEnding
+          ? 'The Master Sky-Seal breaks. Living lightning returns freely to the earth.'
+          : `${level?.name ?? data.levelId}${data.sealYielded ? `  •  ${data.sealYielded}` : ''}`,
+        {
+          fontFamily: GAME.FONT,
+          fontSize: '17px',
+          color: '#eaf3ff',
+          align: 'center',
+          wordWrap: { width: 760 },
+        },
+      )
       .setOrigin(0.5)
       .setDepth(DEPTH.overlay);
 
     const lines = complete
       ? [
-          `Coins collected   ${data.coins}`,
-          `Score             ${data.score}`,
-          `Lives remaining   ${data.lives}`,
+          `Power Flash Collected   ${data.coins}`,
+          `Score                   ${data.score}`,
+          `Thunder Monkey Stats    ${gameState.maxHp} Max HP  ·  ${gameState.maxPower} Max Power  ·  +${gameState.powerPerKill}/kill`,
+          `Seals Yielded           ${gameState.sealsYielded.length}/4 (${gameState.sealsYielded.join(', ') || 'none'})`,
         ]
-      : [`Coins collected   ${data.coins}`, `Score             ${data.score}`];
+      : [`Power Flash Collected   ${data.coins}`, `Score                   ${data.score}`];
+
+    if (data.rewardLabel && complete) {
+      lines.push(`Seal Blessing           ${data.rewardLabel}`);
+    }
 
     this.add
-      .text(GAME.WIDTH / 2, 236, lines.join('\n'), {
+      .text(GAME.WIDTH / 2, 200, lines.join('\n'), {
         fontFamily: GAME.MONO,
-        fontSize: '17px',
+        fontSize: '14px',
         color: '#dbe7ff',
         align: 'center',
         lineSpacing: 8,
@@ -71,11 +94,11 @@ export class ResultScene extends Phaser.Scene {
       this.add
         .text(
           GAME.WIDTH / 2,
-          316,
-          `best on this level   ${best.coins} coins  ·  ${best.score} pts`,
+          328,
+          `Stage Best: ${best.coins}⚡  ·  ${best.score} pts`,
           {
             fontFamily: GAME.MONO,
-            fontSize: '13px',
+            fontSize: '12px',
             color: '#9fb4cc',
           },
         )
@@ -88,10 +111,10 @@ export class ResultScene extends Phaser.Scene {
         primary: true,
         onClick: () => this.startNext(next.id),
       });
-      new Button(this, GAME.WIDTH / 2, 452, 'Retry this level', { onClick: () => this.retry() });
+      new Button(this, GAME.WIDTH / 2, 452, 'Replay this stage', { onClick: () => this.retry() });
     } else {
-      new Button(this, GAME.WIDTH / 2, 392, complete ? 'Back to level select' : 'Try again', {
-        primary: !complete,
+      new Button(this, GAME.WIDTH / 2, 392, complete ? 'Return to Sky-Seal Select' : 'Try again', {
+        primary: !complete || trueEnding,
         onClick: () => (complete ? this.toSelect() : this.retry()),
       });
       new Button(this, GAME.WIDTH / 2, 452, 'Level select', { onClick: () => this.toSelect() });
